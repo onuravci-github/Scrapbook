@@ -1,0 +1,487 @@
+# Scrapbook - Türkçe strings. Format: key=value, \n = new line, # comment. Keys: English, dotted.
+
+# ==== 00-core
+# ---- uygulama / ortak
+app.name=Scrapbook
+app.unexpectedError=Beklenmeyen hata: {0}
+common.go=Git
+common.close=Kapat
+common.cancel=Vazgeç
+common.yes=Evet
+common.ok=Tamam
+common.show=Göster
+# ---- defter varsayılanları
+section.general=Genel
+section.diary=Günlük
+section.new=Yeni bölüm
+page.new=Yeni sayfa
+default.personal=Kişisel
+default.thoughts=Düşünceler
+default.noticed=Fark edilenler
+default.todo=Yapılacaklar
+default.thisWeek=Bu hafta
+default.watched=İzlenenler
+default.films=Film & dizi
+default.ideas=Fikirler
+default.scribbles=Karalama
+# ---- kart türleri
+kind.note=Not
+kind.list=Liste
+kind.image=Resim
+kind.audio=Ses
+kind.audioRec=Ses kaydı
+kind.link=Bağlantı
+kind.file=Dosya
+kind.video=Video
+kind.heading=Başlık
+kind.frame=Bölge
+kind.ink=Çizim
+kind.card=Kart
+# ---- tarih / saat
+date.long={0} {1} {2}
+date.dayMonth={0} {1}
+day.today=Bugün
+day.tomorrow=Yarın
+day.yesterday=Dün
+ago.now=az önce
+ago.min={0} dk önce
+ago.hour={0} sa önce
+ago.yesterday=dün
+ago.days={0} gün önce
+# ---- hatırlatıcılar
+repeat.none=Tekrar yok
+repeat.daily=Her gün
+repeat.weekdays=Hafta içi her gün
+repeat.weekly=Her hafta
+repeat.monthly=Her ay
+alarm.missed=(kaçırıldı)
+# ---- tepsi
+tray.open=Scrapbook'u aç
+tray.today=Bugünün günlüğü
+tray.reminders=Hatırlatıcılar
+tray.quit=Çıkış
+tray.hint.when=şimdi
+tray.hint.title=Scrapbook arka planda çalışıyor; hatırlatıcıların zamanında çalar.
+tray.hint.sub=Saatin yanındaki simgeden açabilirsin · Ayarlardan kapatılabilir
+# ---- üst çubuk
+top.showSidebar=Kenar çubuğunu göster (Ctrl+\)
+top.undo=Geri al (Ctrl+Z)
+top.redo=Yinele (Ctrl+Y)
+top.look=Görünüm: tema, zemin, desen
+top.export=Sayfayı resim olarak kaydet
+top.previewPanel=Önizleme panelini aç/kapat
+top.previewHint=Bir bağlantıya çift tıkla, burada önizlenir.
+top.help=Kısayollar (F1)
+top.prevDay=Önceki gün
+top.nextDay=Sonraki gün
+top.calendar=Takvim
+top.mood=Bugün nasıldın?
+# ---- dışa aktarma / iletiler
+export.filter=PNG resmi
+export.done=Sayfa resim olarak kaydedildi
+export.defaultName=sayfa
+msg.saveFailed=Kaydedilemedi: {0}
+msg.movedToPage={0} kart “{1}” sayfasına taşındı
+# ---- bağlantı önizlemesi (WebView2)
+preview.needWebView2=Önizleme için Microsoft Edge WebView2 gerekli. Bağlantı tarayıcıda açılabilir.
+preview.openInBrowser=Tarayıcıda aç
+preview.back=Geri
+preview.failed=Önizleme açılamadı: {0}
+# ---- diğer
+audio.noMic=Mikrofon bulunamadı.
+import.notOld=Bu dosya eski Notlar yedeği değil.
+import.defaultName=Notlar
+
+# ==== A
+# ---- bölüm A: MainWindow.Extra.cs + MainWindow.Side.cs
+# ---- büyütme ekranı
+lightbox.close=Kapat (Esc)
+lightbox.prev=Önceki (←)
+lightbox.next=Sonraki (→)
+lightbox.showInFolder=Klasörde göster
+# ---- görünüm penceresi
+look.themeTitle=Defter teması
+look.themeSub=Bütün defterin kapağı, yazı tipleri, kart renkleri ve varsayılan zemini
+look.followTheme=Temaya uy
+look.followThemeTip=Açıkken bu sayfa temanın zeminini kullanır
+look.pageBg=Bu sayfanın zemini
+look.pageBgFollowing=Şu an temanın zemini kullanılıyor ({0}). Bir zemin seçersen yalnızca bu sayfa değişir.
+look.pageBgOwn=Bu sayfaya özel zemin seçili.
+look.solid=Düz renk
+look.pickColor=Kendi rengini seç
+look.pattern=Desen
+look.paperPlain=Düz
+look.paperLines=Çizgili
+look.paperGrid=Kareli
+look.paperDots=Noktalı
+look.effects=Zemin efektleri
+look.effectsSub=Bütün sayfalar için
+look.blurTip=Sağa doğru: zemin daha bulanık, kartlar daha belirgin
+look.blur=Bulanıklık
+look.motion=Hareketli zeminler canlansın
+look.themeKeptPages=Tema: {0}. {1} sayfanın kendi kâğıdı var, onlar değişmedi.
+look.applyAll=Hepsine uygula
+look.themeSet=Tema: {0}
+# ---- takvim
+cal.prevMonth=Önceki ay
+cal.nextMonth=Sonraki ay
+cal.monthYear={0} {1}
+# ---- ayarlar
+settings.title=Ayarlar
+settings.lookHint=Tema ve zemin: sağ üstteki Görünüm düğmesi
+settings.language=Dil
+settings.restartTitle=Scrapbook şimdi yeniden başlatılsın mı?
+settings.restartBody=Yeni dil yeniden başlatınca kullanılır.
+settings.wheelZoom=Fare tekerleği yakınlaştırsın (Ctrl ile kaydırır)
+settings.tray=Kapatınca arka planda çalışsın (hatırlatıcılar için)
+settings.autoStart=Windows açılınca başlasın
+settings.sound=Hatırlatıcı sesi
+settings.chimeVolume=Zil sesi seviyesi
+settings.openFolder=Defter klasörünü aç
+settings.backups=Yedekler (günlük otomatik)
+settings.importOld=Eski Notlar yedeğini içe aktar…
+settings.cleanMedia=Kullanılmayan medyayı temizle
+settings.cleanedMedia={0} kullanılmayan dosya Geri Dönüşüm Kutusu'na taşındı
+settings.noUnusedMedia=Kullanılmayan dosya yok
+settings.quit=Scrapbook'tan tamamen çık
+settings.stats={0} sayfa · {1} kart · {2} medya
+# ---- eski Notlar yedeği
+importOld.filter=Notlar yedeği (*.json)|*.json
+importOld.title=Eski Notlar yedeğini seç
+importOld.renamed={0} (eski)
+importOld.done={0} bölüm içe aktarıldı
+importOld.failed=İçe aktarılamadı: {0}
+# ---- yardım / kısayollar
+help.title=Kısayollar
+help.key.dblClick=Boş yere çift tık
+help.key.clickEnter=Seçili karta tık, Enter
+help.key.dragDrop=Sürükle-bırak
+help.key.wheel=Tekerlek / Shift+tekerlek
+help.key.ctrlWheel=Ctrl+tekerlek
+help.key.spaceDrag=Boşluk / orta tuş + sürükle
+help.key.rightDrag=Sağ tık + sürükle
+help.key.shiftPen=Shift (kalemle)
+help.key.altDrag=Alt (sürüklerken)
+help.key.noteMarkdown=Notta “- ”, “1. ”, “# ”
+help.key.listEnter=Listede Enter / Ctrl+Enter
+help.key.altArrows=Alt+↑/↓ (listede)
+help.newNote=Yeni not
+help.noteListHeading=Not / liste / başlık
+help.edit=Düzenle
+help.endEdit=Düzenlemeyi bitir
+help.dropTypes=Resim, ses, video, dosya, bağlantı
+help.paste=Resim, bağlantı, metin yapıştır
+help.toTrash=Çöpe taşı
+help.undoRedo=Geri al / yinele
+help.duplicate=Çoğalt
+help.star=Yıldızla
+help.rate=Puan ver / kaldır
+help.group=Seçimi bölgeye al
+help.scroll=Kaydır
+help.zoom=Yakınlaştır
+help.zoomKeys=Başa dön / %100 / sığdır
+help.penEraser=Kalem / silgi
+help.straightLine=Düz çizgi
+help.noSnap=Hizalamayı kapat
+help.search=Ara
+help.todayDiary=Bugünün günlüğü
+help.prevNextPage=Önceki / sonraki sayfa
+help.markdown=Madde, sıra, başlık
+help.listKeys=Yeni madde / işaretle
+help.moveItem=Maddeyi taşı
+help.sidebar=Kenar çubuğu
+# ---- kenar çubuğu
+side.hide=Gizle (Ctrl+\)
+side.search=Ara  (Ctrl+F)
+side.todayDate={0} {1}
+side.starred=Yıldızlılar
+side.reminders=Hatırlatıcılar
+side.recent=Son değişenler
+side.trash=Çöp kutusu
+side.sectionsHeader=BÖLÜMLER
+side.changeIcon=Simgeyi değiştir
+side.todayPage=Bugünün sayfası
+side.moreDays=Takvimde {0} gün daha…
+side.firstPage=İlk sayfa
+side.backToSections=Bölümlere dön
+side.searchTitle=Arama
+side.noStarred=Henüz yıldızlı kart yok. Bir kartı seçip ★'a bas.
+side.noReminders=Kurulu hatırlatıcı yok. Bir kartı seçip çalar saat simgesine bas.
+side.noResults=Sonuç yok.
+# ---- kenar çubuğu sağ tık menüleri
+menu.rename=Yeniden adlandır
+menu.color=Renk
+menu.icon=Simge
+menu.moveUp=Yukarı taşı
+menu.moveDown=Aşağı taşı
+menu.deleteSection=Bölümü sil…
+menu.duplicate=Çoğalt
+menu.copyName={0} (kopya)
+menu.moveToSection=Bölüme taşı
+menu.deletePage=Sayfayı sil
+# ---- onaylar
+confirm.deletePageTitle=“{0}” sayfası silinsin mi?
+confirm.deletePageBody=İçindeki {0} kart çöp kutusuna taşınır; oradan geri alabilirsin.
+confirm.deleteSectionTitle=“{0}” bölümü silinsin mi?
+confirm.deleteSectionBody={0} sayfadaki {1} kart çöp kutusuna taşınır.
+confirm.deleteSectionEmpty=Bölümde kart yok.
+confirm.emptyTrashTitle=Çöp kutusu boşaltılsın mı?
+confirm.emptyTrashBody={0} kart kalıcı olarak silinir. Kullanılmayan resim ve ses dosyaları Windows Geri Dönüşüm Kutusu'na gider.
+# ---- çöp kutusu
+trash.isEmpty=Çöp kutusu boş.
+trash.emptyBtn=Çöpü boşalt…
+trash.emptiedMedia=Çöp boşaltıldı ({0} medya dosyası Geri Dönüşüm Kutusu'na)
+trash.emptied=Çöp boşaltıldı
+trash.restore=Geri getir
+trash.restored=Geri getirildi
+
+# ==== B
+# ---- board: tuval, yakınlaştırma, tutamaklar, dosya pencereleri, bildirimler
+board.resize=Boyutlandır (Shift: oranı serbest bırak)
+board.rotate=Döndür (Shift: 15°)
+board.zoom100=%100 (Ctrl+1)
+board.zoomOut=Uzaklaş (Ctrl -)
+board.zoomIn=Yakınlaş (Ctrl +)
+board.fitAll=Hepsini sığdır (Ctrl+9)
+board.home=Başa dön (Ctrl+0)
+board.minimap=Küçük harita
+board.addImage=Resim ekle
+board.addFile=Dosya ekle
+board.filterImages=Resimler
+board.filterAll=Tüm dosyalar
+board.movedToTrash={0} çöpe taşındı
+board.movedToTrashMany={0} kart çöpe taşındı
+board.undo=Geri al
+board.copyFailed=Panoya kopyalanamadı: {0}
+board.copied=Kopyalandı
+board.copiedMany={0} kart kopyalandı
+# ---- dock (sol araç çubuğu)
+dock.select=Seç (V)
+dock.pan=Kaydır (H, ya da boşluk + sürükle)
+dock.note=Not (N, ya da boş yere çift tıkla)
+dock.list=Liste (L)
+dock.heading=Başlık / etiket (T)
+# ---- çizim araçları
+ink.pen=Kalem (P) · Shift: düz çizgi
+ink.marker=Fosforlu kalem
+ink.arrow=Ok
+ink.eraser=Silgi (E)
+ink.thin=İnce
+ink.medium=Orta
+ink.thick=Kalın
+# ---- katman şeridi
+layer.hint=Katman: yuvarlağı yukarı (öne) ya da aşağı (arkaya) sürükle
+layer.thisCard=Bu kart — sürükle
+# ---- bırakma / içe aktarma
+drop.failed=Eklenemedi: {0}
+drop.imageDownloadFailed=Resim indirilemedi: {0}
+drop.largeLinked=Büyük dosyalar kopyalanmadı, yerinden bağlandı.
+# ---- bağlantılar
+link.add=Ekle
+link.urlPrompt=Bağlantı adresi
+link.title=Başlık
+link.address=Adres
+link.loading=Önizleme alınıyor…
+# ---- sağ tık menüsü
+ctx.edit=Düzenle
+ctx.enlarge=Büyüt
+ctx.preview=Önizle
+ctx.openInBrowser=Tarayıcıda aç
+ctx.open=Aç
+ctx.showInFolder=Klasörde göster
+ctx.star=Yıldızla
+ctx.unstar=Yıldızı kaldır
+ctx.copy=Kopyala
+ctx.duplicate=Çoğalt
+ctx.forward=Bir öne
+ctx.backward=Bir arkaya
+ctx.toFront=En öne
+ctx.toBack=En arkaya
+ctx.arrange=Izgaraya diz
+ctx.scatter=Dağıt
+ctx.wrapFrame=Bölgeye al
+ctx.moveToPage=Başka sayfaya taşı
+ctx.lock=Kilitle
+ctx.unlock=Kilidi aç
+ctx.delete=Sil
+ctx.heading=Başlık / etiket
+ctx.image=Resim…
+ctx.link=Bağlantı…
+ctx.file=Dosya…
+ctx.paste=Yapıştır
+ctx.selectAll=Tümünü seç
+ctx.fitAll=Hepsini sığdır
+# ---- seçim çubuğu
+bar.color=Renk
+bar.bold=Kalın (Ctrl+B)
+bar.italic=İtalik (Ctrl+I)
+bar.underline=Altı çizili (Ctrl+U)
+bar.strike=Üstü çizili
+bar.bullets=Madde işaretli liste (satır başında - ve boşluk)
+bar.numbers=Numaralı liste (1. ve boşluk)
+bar.textColor=Yazı rengi
+bar.highlight=Fosforlu
+bar.bigger=Yazıyı büyüt
+bar.handwriting=El yazısı
+bar.headingStyle=Biçim: el yazısı, bant, rozet, etiket, fosforlu
+bar.plainFont=Düz yazı tipi
+bar.imageFrame=Çerçeve: polaroid, çerçevesiz, yuvarlak, pul
+bar.tape=Kâğıt bant
+bar.enlarge=Büyüt (çift tık)
+bar.hideDone=Tamamlananları gizle
+bar.clearDone=Tamamlananları temizle
+bar.editLink=Başlığı / adresi düzenle
+bar.preview=Önizle (çift tık)
+bar.refreshPreview=Önizlemeyi yenile
+bar.rename=Adını değiştir
+bar.star=Yıldızla (Ctrl+B)
+bar.rating={0} puan ({0})
+bar.reminder=Hatırlatıcı: {0}
+bar.setReminder=Hatırlatıcı kur
+bar.tags=Etiketler: {0}
+bar.addTag=Etiket ekle
+bar.scatter=Dağıt (üst üste, eğik)
+bar.align=Hizala
+bar.alignLeft=Sola hizala
+bar.alignTop=Üste hizala
+bar.alignCenter=Ortala
+bar.wrapFrame=Bölgeye al (Ctrl+G)
+bar.lock=Kilitle (taşınmaz)
+bar.duplicate=Çoğalt (Ctrl+D)
+bar.delete=Sil (Del)
+bar.more=Diğer
+bar.default=Varsayılan
+bar.tagsTitle=Etiketler
+# ---- hatırlatıcı seçici
+remind.title=Hatırlat
+remind.in10min=10 dk sonra
+remind.in1hour=1 saat sonra
+remind.tonight=Bu akşam 20:00
+remind.tomorrowEvening=Yarın akşam 20:00
+remind.tomorrowMorning=Yarın 09:00
+remind.weekend=Hafta sonu 10:00
+remind.dayLabel={0}, {1}
+remind.timeTip=Saat (tekerlekle 15 dk)
+remind.weekdaysShort=Hafta içi
+remind.set=Kur
+remind.badTime=Saati 14:30 gibi yaz.
+remind.past=Bu saat geçti; ileri bir zaman seç.
+remind.remove=Kaldır
+remind.done=Hatırlatıcı kuruldu: {0}
+# ---- kartlar
+card.style.handwriting=El yazısı
+card.style.tape=Kâğıt bant
+card.style.badge=Rozet
+card.style.label=Etiket
+card.style.marker=Fosforlu
+card.frame.polaroid=Polaroid
+card.frame.plain=Çerçevesiz
+card.frame.round=Yuvarlak köşe
+card.frame.stamp=Pul
+card.addItem=Madde ekle
+card.imageMissing=Resim bulunamadı
+card.playFailed=Ses çalınamadı: {0}
+card.mute=Sessiz / aç
+card.stopRecording=Kaydı bitir
+card.pause=Duraklat
+card.play=Çal
+card.audioMissing=Ses dosyası bulunamadı.
+card.micFailed=Mikrofon açılamadı: {0} (Ayarlar › Gizlilik › Mikrofon)
+card.recordSaveFailed=Kayıt kaydedilemedi: {0}
+card.fileLinked=bağlı
+card.fileMissing=bulunamadı
+card.fileNotFound=Dosya bulunamadı.
+card.openFailed=Açılamadı: {0}
+card.videoFailed=Video oynatılamadı (çift tıklayıp dış oynatıcıda açabilirsin).
+card.videoMissing=Video bulunamadı.
+
+# ==== C
+# ---- themes (UI\Theme.cs)
+theme.night.name=Gece defteri
+theme.night.desc=Krem çizgili kâğıt, el yazısı
+theme.detective.name=Dedektif dosyası
+theme.detective.desc=Sararmış kâğıt, daktilo, sepya
+theme.sky.name=Gökyüzü
+theme.sky.desc=Hareketli bulutlar, yuvarlak yazı
+theme.collage.name=Kolaj panosu
+theme.collage.desc=Mantar pano, kâğıt bant, canlı notlar
+theme.stardust.name=Yıldız tozu
+theme.stardust.desc=Yıldızlı gece, zarif yazı
+theme.chalkboard.name=Kara tahta
+theme.chalkboard.desc=Tebeşir tahtası, kareli
+# ---- card colors (UI\Theme.cs Pal)
+palette.yellow=Sarı
+palette.orange=Turuncu
+palette.pink=Pembe
+palette.red=Kırmızı
+palette.purple=Mor
+palette.blue=Mavi
+palette.teal=Turkuaz
+palette.green=Yeşil
+palette.paper=Kâğıt
+palette.kraft=Kraft
+palette.gray=Gri
+palette.dark=Koyu
+# ---- page backgrounds (UI\Backdrops.cs)
+bg.group.paper=Kâğıt
+bg.group.animated=Hareketli
+bg.group.texture=Doku
+bg.cream=Krem
+bg.white=Beyaz
+bg.graphite=Kurşun
+bg.kraft=Kraft
+bg.rose=Gül
+bg.mint=Nane
+bg.navy=Lacivert
+bg.charcoal=Kömür
+bg.sky=Gökyüzü
+bg.sunset=Gün batımı
+bg.aurora=Kuzey ışıkları
+bg.starryNight=Yıldızlı gece
+bg.pastel=Pastel akış
+bg.sea=Deniz
+bg.autumn=Sonbahar
+bg.oldPaper=Eski kâğıt
+bg.cork=Mantar pano
+bg.chalkboard=Kara tahta
+bg.custom=Özel renk
+# ---- moods (UI\Moods.cs)
+mood.great=Harika
+mood.good=İyi
+mood.soSo=İdare eder
+mood.tired=Yorgun
+mood.sad=Üzgün
+mood.angry=Kızgın
+mood.loved=Mutlu & sevgi dolu
+# ---- icon / emoji picker (UI\Glyph.cs)
+glyph.tabEmoji=Emoji
+glyph.tabIcon=Simge
+glyph.remove=Kaldır
+glyph.set.frequent=Sık
+glyph.set.faces=Yüzler
+glyph.set.heartsSymbols=Kalp & işaret
+glyph.set.nature=Doğa
+glyph.set.food=Yemek
+glyph.set.activities=Etkinlik & nesne
+# ---- volume bar (UI\Alarm.cs)
+ui.volume=Ses seviyesi
+ui.volumePct=Ses seviyesi %{0}
+# ---- reminder toast (UI\Alarm.cs)
+alarmwin.title=Scrapbook hatırlatıcısı
+alarmwin.head=Hatırlatıcı · {0}
+alarmwin.headRepeat=Tekrarlayan hatırlatıcı · {0}
+alarmwin.defaultText=Bir notun vakti geldi
+alarmwin.open=Aç
+alarmwin.snooze10=10 dk ertele
+
+# ==== güncellemeler
+update.autoCheck=Güncellemeleri kendiliğinden denetle
+update.checkNow=Güncellemeleri denetle
+update.upToDate=Güncelsin ({0} {1}).
+update.failed=Güncellemeler denetlenemedi. Daha sonra yeniden dene.
+update.kicker=Güncelleme var
+update.title={0} {1} hazır
+update.whatsNew=Yenilikler
+update.install=Güncelle
+update.later=Sonra
+update.skip=Bu sürümü atla

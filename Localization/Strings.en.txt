@@ -1,0 +1,487 @@
+# Scrapbook - English strings. Format: key=value, \n = new line, # comment. Keys: English, dotted.
+
+# ==== 00-core
+# ---- app / common
+app.name=Scrapbook
+app.unexpectedError=Unexpected error: {0}
+common.go=Go
+common.close=Close
+common.cancel=Cancel
+common.yes=Yes
+common.ok=OK
+common.show=Show
+# ---- notebook defaults
+section.general=General
+section.diary=Diary
+section.new=New section
+page.new=New page
+default.personal=Personal
+default.thoughts=Thoughts
+default.noticed=Things I noticed
+default.todo=To do
+default.thisWeek=This week
+default.watched=Watchlist
+default.films=Films & series
+default.ideas=Ideas
+default.scribbles=Scribbles
+# ---- card kinds
+kind.note=Note
+kind.list=List
+kind.image=Image
+kind.audio=Audio
+kind.audioRec=Voice recording
+kind.link=Link
+kind.file=File
+kind.video=Video
+kind.heading=Heading
+kind.frame=Area
+kind.ink=Drawing
+kind.card=Card
+# ---- dates / times
+date.long={1} {0}, {2}
+date.dayMonth={1} {0}
+day.today=Today
+day.tomorrow=Tomorrow
+day.yesterday=Yesterday
+ago.now=just now
+ago.min={0} min ago
+ago.hour={0} h ago
+ago.yesterday=yesterday
+ago.days={0} days ago
+# ---- reminders
+repeat.none=No repeat
+repeat.daily=Every day
+repeat.weekdays=Every weekday
+repeat.weekly=Every week
+repeat.monthly=Every month
+alarm.missed=(missed)
+# ---- tray
+tray.open=Open Scrapbook
+tray.today=Today's diary
+tray.reminders=Reminders
+tray.quit=Quit
+tray.hint.when=now
+tray.hint.title=Scrapbook keeps running in the background so your reminders ring on time.
+tray.hint.sub=Open it from the icon next to the clock · You can turn this off in Settings
+# ---- top bar
+top.showSidebar=Show sidebar (Ctrl+\)
+top.undo=Undo (Ctrl+Z)
+top.redo=Redo (Ctrl+Y)
+top.look=Look: theme, background, pattern
+top.export=Save page as image
+top.previewPanel=Show/hide preview panel
+top.previewHint=Double-click a link to preview it here.
+top.help=Shortcuts (F1)
+top.prevDay=Previous day
+top.nextDay=Next day
+top.calendar=Calendar
+top.mood=How was your day?
+# ---- export / messages
+export.filter=PNG image
+export.done=Page saved as image
+export.defaultName=page
+msg.saveFailed=Could not save: {0}
+msg.movedToPage={0} card(s) moved to "{1}"
+# ---- link preview (WebView2)
+preview.needWebView2=Preview needs Microsoft Edge WebView2. You can open the link in your browser instead.
+preview.openInBrowser=Open in browser
+preview.back=Back
+preview.failed=Could not open preview: {0}
+# ---- misc core
+audio.noMic=No microphone found.
+import.notOld=This file is not an old Notlar backup.
+import.defaultName=Notes
+
+# ==== A
+# ---- part A: MainWindow.Extra.cs + MainWindow.Side.cs
+# ---- lightbox
+lightbox.close=Close (Esc)
+lightbox.prev=Previous (←)
+lightbox.next=Next (→)
+lightbox.showInFolder=Show in folder
+# ---- look popup
+look.themeTitle=Notebook theme
+look.themeSub=Cover, fonts, card colors and default background for the whole notebook
+look.followTheme=Follow theme
+look.followThemeTip=When on, this page uses the theme's background
+look.pageBg=This page's background
+look.pageBgFollowing=Using the theme's background ({0}). Picking a background changes only this page.
+look.pageBgOwn=This page has its own background.
+look.solid=Solid color
+look.pickColor=Pick your own color
+look.pattern=Pattern
+look.paperPlain=Plain
+look.paperLines=Lined
+look.paperGrid=Grid
+look.paperDots=Dotted
+look.effects=Background effects
+look.effectsSub=For all pages
+look.blurTip=To the right: blurrier background, cards stand out more
+look.blur=Blur
+look.motion=Animate moving backgrounds
+look.themeKeptPages=Theme: {0}. {1} page(s) have their own paper and were not changed.
+look.applyAll=Apply to all
+look.themeSet=Theme: {0}
+# ---- calendar
+cal.prevMonth=Previous month
+cal.nextMonth=Next month
+cal.monthYear={0} {1}
+# ---- settings
+settings.title=Settings
+settings.lookHint=Theme and background: the Look button at top right
+settings.language=Language
+settings.restartTitle=Restart Scrapbook now?
+settings.restartBody=The new language is used after a restart.
+settings.wheelZoom=Mouse wheel zooms (scrolls with Ctrl)
+settings.tray=Keep running in background when closed (for reminders)
+settings.autoStart=Start with Windows
+settings.sound=Reminder sound
+settings.chimeVolume=Chime volume
+settings.openFolder=Open notebook folder
+settings.backups=Backups (daily, automatic)
+settings.importOld=Import old Notlar backup…
+settings.cleanMedia=Clean up unused media
+settings.cleanedMedia={0} unused file(s) moved to the Recycle Bin
+settings.noUnusedMedia=No unused files
+settings.quit=Quit Scrapbook completely
+settings.stats={0} pages · {1} cards · {2} media
+# ---- import old Notlar backup
+importOld.filter=Notlar backup (*.json)|*.json
+importOld.title=Choose old Notlar backup
+importOld.renamed={0} (old)
+importOld.done={0} section(s) imported
+importOld.failed=Could not import: {0}
+# ---- help / shortcuts
+help.title=Shortcuts
+help.key.dblClick=Double-click empty space
+help.key.clickEnter=Click selected card, Enter
+help.key.dragDrop=Drag and drop
+help.key.wheel=Wheel / Shift+wheel
+help.key.ctrlWheel=Ctrl+wheel
+help.key.spaceDrag=Space / middle button + drag
+help.key.rightDrag=Right-click + drag
+help.key.shiftPen=Shift (with pen)
+help.key.altDrag=Alt (while dragging)
+help.key.noteMarkdown=In a note “- ”, “1. ”, “# ”
+help.key.listEnter=In a list Enter / Ctrl+Enter
+help.key.altArrows=Alt+↑/↓ (in a list)
+help.newNote=New note
+help.noteListHeading=Note / list / heading
+help.edit=Edit
+help.endEdit=Finish editing
+help.dropTypes=Image, audio, video, file, link
+help.paste=Paste image, link, text
+help.toTrash=Move to trash
+help.undoRedo=Undo / redo
+help.duplicate=Duplicate
+help.star=Star
+help.rate=Rate / clear rating
+help.group=Put selection in an area
+help.scroll=Scroll
+help.zoom=Zoom
+help.zoomKeys=Back to start / 100% / fit
+help.penEraser=Pen / eraser
+help.straightLine=Straight line
+help.noSnap=Turn off snapping
+help.search=Search
+help.todayDiary=Today's diary
+help.prevNextPage=Previous / next page
+help.markdown=Bullet, numbered, heading
+help.listKeys=New item / check off
+help.moveItem=Move item
+help.sidebar=Sidebar
+# ---- sidebar
+side.hide=Hide (Ctrl+\)
+side.search=Search  (Ctrl+F)
+side.todayDate={1} {0}
+side.starred=Starred
+side.reminders=Reminders
+side.recent=Recently changed
+side.trash=Trash
+side.sectionsHeader=SECTIONS
+side.changeIcon=Change icon
+side.todayPage=Today's page
+side.moreDays={0} more days in calendar…
+side.firstPage=First page
+side.backToSections=Back to sections
+side.searchTitle=Search
+side.noStarred=No starred cards yet. Select a card and press ★.
+side.noReminders=No reminders set. Select a card and press the alarm clock icon.
+side.noResults=No results.
+# ---- sidebar context menus
+menu.rename=Rename
+menu.color=Color
+menu.icon=Icon
+menu.moveUp=Move up
+menu.moveDown=Move down
+menu.deleteSection=Delete section…
+menu.duplicate=Duplicate
+menu.copyName={0} (copy)
+menu.moveToSection=Move to section
+menu.deletePage=Delete page
+# ---- confirmations
+confirm.deletePageTitle=Delete page “{0}”?
+confirm.deletePageBody=Its {0} card(s) will move to the trash; you can restore them from there.
+confirm.deleteSectionTitle=Delete section “{0}”?
+confirm.deleteSectionBody={1} card(s) on {0} page(s) will move to the trash.
+confirm.deleteSectionEmpty=The section has no cards.
+confirm.emptyTrashTitle=Empty the trash?
+confirm.emptyTrashBody={0} card(s) will be deleted permanently. Unused image and audio files go to the Windows Recycle Bin.
+# ---- trash
+trash.isEmpty=Trash is empty.
+trash.emptyBtn=Empty trash…
+trash.emptiedMedia=Trash emptied ({0} media file(s) moved to the Recycle Bin)
+trash.emptied=Trash emptied
+trash.restore=Restore
+trash.restored=Restored
+
+# ==== B
+# ---- board: canvas, zoom, handles, file dialogs, toasts
+board.resize=Resize (Shift: free aspect ratio)
+board.rotate=Rotate (Shift: 15°)
+board.zoom100=100% (Ctrl+1)
+board.zoomOut=Zoom out (Ctrl -)
+board.zoomIn=Zoom in (Ctrl +)
+board.fitAll=Fit all (Ctrl+9)
+board.home=Back to start (Ctrl+0)
+board.minimap=Minimap
+board.addImage=Add image
+board.addFile=Add file
+board.filterImages=Images
+board.filterAll=All files
+board.movedToTrash={0} moved to trash
+board.movedToTrashMany={0} cards moved to trash
+board.undo=Undo
+board.copyFailed=Couldn't copy to clipboard: {0}
+board.copied=Copied
+board.copiedMany={0} cards copied
+# ---- dock (left toolbar)
+dock.select=Select (V)
+dock.pan=Pan (H, or Space + drag)
+dock.note=Note (N, or double-click an empty spot)
+dock.list=List (L)
+dock.heading=Heading / label (T)
+# ---- ink tools
+ink.pen=Pen (P) · Shift: straight line
+ink.marker=Highlighter
+ink.arrow=Arrow
+ink.eraser=Eraser (E)
+ink.thin=Thin
+ink.medium=Medium
+ink.thick=Thick
+# ---- layer rail
+layer.hint=Layer: drag the dot up (front) or down (back)
+layer.thisCard=This card — drag
+# ---- drop / import
+drop.failed=Couldn't add: {0}
+drop.imageDownloadFailed=Couldn't download image: {0}
+drop.largeLinked=Large files weren't copied; they're linked in place.
+# ---- links
+link.add=Add
+link.urlPrompt=Link address
+link.title=Title
+link.address=Address
+link.loading=Loading preview…
+# ---- context menu
+ctx.edit=Edit
+ctx.enlarge=Enlarge
+ctx.preview=Preview
+ctx.openInBrowser=Open in browser
+ctx.open=Open
+ctx.showInFolder=Show in folder
+ctx.star=Star
+ctx.unstar=Remove star
+ctx.copy=Copy
+ctx.duplicate=Duplicate
+ctx.forward=Bring forward
+ctx.backward=Send backward
+ctx.toFront=Bring to front
+ctx.toBack=Send to back
+ctx.arrange=Arrange in grid
+ctx.scatter=Scatter
+ctx.wrapFrame=Group in area
+ctx.moveToPage=Move to another page
+ctx.lock=Lock
+ctx.unlock=Unlock
+ctx.delete=Delete
+ctx.heading=Heading / label
+ctx.image=Image…
+ctx.link=Link…
+ctx.file=File…
+ctx.paste=Paste
+ctx.selectAll=Select all
+ctx.fitAll=Fit all
+# ---- selection bar
+bar.color=Color
+bar.bold=Bold (Ctrl+B)
+bar.italic=Italic (Ctrl+I)
+bar.underline=Underline (Ctrl+U)
+bar.strike=Strikethrough
+bar.bullets=Bulleted list (- and space at line start)
+bar.numbers=Numbered list (1. and space)
+bar.textColor=Text color
+bar.highlight=Highlighter
+bar.bigger=Larger text
+bar.handwriting=Handwriting
+bar.headingStyle=Style: handwriting, tape, badge, label, highlighter
+bar.plainFont=Plain font
+bar.imageFrame=Frame: polaroid, frameless, rounded, stamp
+bar.tape=Paper tape
+bar.enlarge=Enlarge (double-click)
+bar.hideDone=Hide completed
+bar.clearDone=Clear completed
+bar.editLink=Edit title / address
+bar.preview=Preview (double-click)
+bar.refreshPreview=Refresh preview
+bar.rename=Rename
+bar.star=Star (Ctrl+B)
+bar.rating={0}-star rating ({0})
+bar.reminder=Reminder: {0}
+bar.setReminder=Set reminder
+bar.tags=Tags: {0}
+bar.addTag=Add tag
+bar.scatter=Scatter (overlapping, tilted)
+bar.align=Align
+bar.alignLeft=Align left
+bar.alignTop=Align top
+bar.alignCenter=Center
+bar.wrapFrame=Group in area (Ctrl+G)
+bar.lock=Lock (can't be moved)
+bar.duplicate=Duplicate (Ctrl+D)
+bar.delete=Delete (Del)
+bar.more=More
+bar.default=Default
+bar.tagsTitle=Tags
+# ---- reminder picker
+remind.title=Remind me
+remind.in10min=In 10 min
+remind.in1hour=In 1 hour
+remind.tonight=Tonight 20:00
+remind.tomorrowEvening=Tomorrow evening 20:00
+remind.tomorrowMorning=Tomorrow 09:00
+remind.weekend=Weekend 10:00
+remind.dayLabel={0}, {1}
+remind.timeTip=Time (scroll for 15 min steps)
+remind.weekdaysShort=Weekdays
+remind.set=Set
+remind.badTime=Type the time like 14:30.
+remind.past=That time has passed; pick a later one.
+remind.remove=Remove
+remind.done=Reminder set: {0}
+# ---- cards
+card.style.handwriting=Handwriting
+card.style.tape=Paper tape
+card.style.badge=Badge
+card.style.label=Label
+card.style.marker=Highlighter
+card.frame.polaroid=Polaroid
+card.frame.plain=Frameless
+card.frame.round=Rounded corners
+card.frame.stamp=Stamp
+card.addItem=Add item
+card.imageMissing=Image not found
+card.playFailed=Couldn't play audio: {0}
+card.mute=Mute / unmute
+card.stopRecording=Stop recording
+card.pause=Pause
+card.play=Play
+card.audioMissing=Audio file not found.
+card.micFailed=Couldn't open the microphone: {0} (Settings › Privacy › Microphone)
+card.recordSaveFailed=Couldn't save the recording: {0}
+card.fileLinked=linked
+card.fileMissing=not found
+card.fileNotFound=File not found.
+card.openFailed=Couldn't open: {0}
+card.videoFailed=Couldn't play the video (double-click to open it in an external player).
+card.videoMissing=Video not found.
+
+# ==== C
+# ---- themes (UI\Theme.cs)
+theme.night.name=Night notebook
+theme.night.desc=Cream lined paper, handwriting
+theme.detective.name=Detective file
+theme.detective.desc=Yellowed paper, typewriter, sepia
+theme.sky.name=Sky
+theme.sky.desc=Drifting clouds, rounded script
+theme.collage.name=Collage board
+theme.collage.desc=Corkboard, paper tape, bright notes
+theme.stardust.name=Stardust
+theme.stardust.desc=Starry night, elegant script
+theme.chalkboard.name=Chalkboard
+theme.chalkboard.desc=Chalkboard, grid paper
+# ---- card colors (UI\Theme.cs Pal)
+palette.yellow=Yellow
+palette.orange=Orange
+palette.pink=Pink
+palette.red=Red
+palette.purple=Purple
+palette.blue=Blue
+palette.teal=Teal
+palette.green=Green
+palette.paper=Paper
+palette.kraft=Kraft
+palette.gray=Gray
+palette.dark=Dark
+# ---- page backgrounds (UI\Backdrops.cs)
+bg.group.paper=Paper
+bg.group.animated=Animated
+bg.group.texture=Texture
+bg.cream=Cream
+bg.white=White
+bg.graphite=Graphite
+bg.kraft=Kraft
+bg.rose=Rose
+bg.mint=Mint
+bg.navy=Navy
+bg.charcoal=Charcoal
+bg.sky=Sky
+bg.sunset=Sunset
+bg.aurora=Northern lights
+bg.starryNight=Starry night
+bg.pastel=Pastel flow
+bg.sea=Sea
+bg.autumn=Autumn
+bg.oldPaper=Old paper
+bg.cork=Corkboard
+bg.chalkboard=Chalkboard
+bg.custom=Custom color
+# ---- moods (UI\Moods.cs)
+mood.great=Great
+mood.good=Good
+mood.soSo=So-so
+mood.tired=Tired
+mood.sad=Sad
+mood.angry=Angry
+mood.loved=Happy & loved
+# ---- icon / emoji picker (UI\Glyph.cs)
+glyph.tabEmoji=Emoji
+glyph.tabIcon=Icon
+glyph.remove=Remove
+glyph.set.frequent=Frequent
+glyph.set.faces=Faces
+glyph.set.heartsSymbols=Hearts & symbols
+glyph.set.nature=Nature
+glyph.set.food=Food
+glyph.set.activities=Activities & objects
+# ---- volume bar (UI\Alarm.cs)
+ui.volume=Volume
+ui.volumePct=Volume {0}%
+# ---- reminder toast (UI\Alarm.cs)
+alarmwin.title=Scrapbook reminder
+alarmwin.head=Reminder · {0}
+alarmwin.headRepeat=Repeating reminder · {0}
+alarmwin.defaultText=It's time for a note
+alarmwin.open=Open
+alarmwin.snooze10=Snooze 10 min
+
+# ==== updates
+update.autoCheck=Check for updates automatically
+update.checkNow=Check for updates
+update.upToDate=You're up to date ({0} {1}).
+update.failed=Couldn't check for updates. Try again later.
+update.kicker=Update available
+update.title={0} {1} is ready
+update.whatsNew=What's new
+update.install=Update
+update.later=Later
+update.skip=Skip this version

@@ -1,0 +1,17 @@
+{
+  "id": "Creaps.Scrapbook",
+  "name": "Scrapbook",
+  "version": "0.0.1",
+  "exe": "Scrapbook.exe",
+  "description": {
+    "en": "An infinite-canvas notebook for notes, photos and reminders.",
+    "tr": "Notlar, fotoğraflar ve hatırlatıcılar için sonsuz tuvalli defter."
+  },
+  "icon": "../app.ico",
+  "runtime": "net10-desktop",
+  "source": "../Dist/publish",
+  "quitArgs": "--quit",
+  "runValues": [ "Creaps.Scrapbook" ],
+  "updateRepo": "onuravci-github/Scrapbook",
+  "dataFolders": [ "%APPDATA%\\Creaps\\Scrapbook", "%LOCALAPPDATA%\\Creaps\\Scrapbook" ]
+}
