@@ -197,7 +197,8 @@ public sealed class AlarmToast : Window
         cv.Children.Add(new SPath { Data = Geometry.Parse("M32,12 V6 M27,6 H37"), Stroke = dark, StrokeThickness = 2.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
         var rt = new RotateTransform(0, 32, 36);
         cv.RenderTransform = rt;
-        var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever, Duration = TimeSpan.FromSeconds(2.4) };
+        // rings a few times, then rests (a reminder left on screen must not keep the GPU busy)
+        var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = new RepeatBehavior(4), Duration = TimeSpan.FromSeconds(2.4) };
         double[] k = { 0, -12, 12, -12, 12, -10, 10, -6, 6, 0, 0 };
         for (int i = 0; i < k.Length; i++) a.KeyFrames.Add(new LinearDoubleKeyFrame(k[i], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(i < 10 ? i * 70 : 2400))));
         rt.BeginAnimation(RotateTransform.AngleProperty, a);
@@ -220,9 +221,19 @@ public sealed class AlarmToast : Window
         ((TranslateTransform)slide.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease });
     }
 
-    public static AlarmToast Show(string when, string text, string where, bool repeat, bool sound)
+    /// <param name="autoCloseSeconds">0 = stays until answered (reminders); otherwise closes by itself (hovering pauses it).</param>
+    public static AlarmToast Show(string when, string text, string where, bool repeat, bool sound, int autoCloseSeconds = 0)
     {
         var t = new AlarmToast(when, text, where, repeat);
+        if (autoCloseSeconds > 0)
+        {
+            var hide = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(autoCloseSeconds) };
+            hide.Tick += (s, e) => { hide.Stop(); t.Dismiss(); };
+            t.MouseEnter += (s, e) => hide.Stop();
+            t.MouseLeave += (s, e) => hide.Start();
+            t.Closed += (s, e) => hide.Stop();
+            hide.Start();
+        }
         open.Add(t);
         t.Closed += (s, e) => { open.Remove(t); foreach (var o in open) o.Place(); };
         t.Show();

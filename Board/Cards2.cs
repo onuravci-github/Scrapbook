@@ -11,6 +11,7 @@ namespace Scrapbook.Board;
 public sealed class ListCard : CardView
 {
     TextBox title;
+    TextBlock titleHint;
     StackPanel rows;
     TextBlock prog;
     Border progBar, progFill;
@@ -37,7 +38,10 @@ public sealed class ListCard : CardView
             if (e.Key == Key.Enter || e.Key == Key.Down) { e.Handled = true; FocusRow(0, true); }
             else if (e.Key == Key.Escape) { e.Handled = true; B.EndEdit(); }
         };
-        head.Children.Add(title);
+        // an empty title looked like a first (bigger, bold) item while editing: show a "List title" hint instead
+        titleHint = new TextBlock { Text = Loc.T("card.listTitle"), FontSize = 16, FontWeight = FontWeights.Bold, Opacity = 0.35, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0), Visibility = Visibility.Collapsed };
+        title.TextChanged += (s, e) => UpdateTitleHint();
+        head.Children.Add(new Grid { Children = { title, titleHint } });
         sp.Children.Add(head);
         progBar = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 0, 8) };
         progFill = new Border { CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left };
@@ -47,9 +51,20 @@ public sealed class ListCard : CardView
         sp.Children.Add(rows);
         add = new Button { Padding = new Thickness(4, 5, 8, 5), Margin = new Thickness(-2, 4, 0, 0), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
         add.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { Icons.Get("plus", 15), new TextBlock { Text = Loc.T("card.addItem"), Margin = new Thickness(8, 0, 0, 0), FontSize = 13 } } };
-        add.Click += (s, e) => { AddRow(It.Entries.Count, ""); };
+        add.Click += (s, e) => AddItemClicked();
         sp.Children.Add(add);
         body.Child = sp;
+    }
+
+    /// <summary>"Add item" button (also used by tests).</summary>
+    public void AddItemClicked()
+    {
+        {
+            // an empty item is already waiting: go there instead of piling up another one
+            int empty = It.Entries.FindLastIndex(x => string.IsNullOrWhiteSpace(x.T));
+            if (empty >= 0) FocusRow(RowIndexOf(It.Entries[empty]), true);
+            else AddRow(It.Entries.Count, "");
+        }
     }
 
     public override bool IsInteractive(DependencyObject src) => Up<CheckBox>(src) != null || Editing && Up<Button>(src) != null;
@@ -73,8 +88,17 @@ public sealed class ListCard : CardView
         progFill.Background = Pal.Br(sw.Accent);
         title.FontFamily = It.Font == "hand" ? U.Hand : U.Body;
         title.FontSize = 16 * (It.Font == "hand" ? U.HandK : U.BodyK);
+        titleHint.FontFamily = title.FontFamily; titleHint.FontSize = title.FontSize; titleHint.Foreground = title.Foreground;
         if (!Editing) { title.Text = It.Title ?? ""; RebuildRows(); }
         UpdateProgress();
+    }
+
+    void UpdateTitleHint() => titleHint.Visibility = Editing && title.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    int RowIndexOf(ListEntry e)
+    {
+        for (int i = 0; i < rows.Children.Count; i++) if (((FrameworkElement)rows.Children[i]).Tag == e) return i;
+        return -1;
     }
 
     void UpdateProgress()
@@ -117,6 +141,17 @@ public sealed class ListCard : CardView
         tb.FontSize = It.Font == "hand" ? 17 * U.HandK : 14.5 * U.BodyK;
         tb.TextChanged += (s, a) => { e.T = tb.Text; if (Editing) B.CardLayoutChanged(this); };
         tb.PreviewKeyDown += (s, a) => RowKey(dp, tb, a);
+        tb.LostKeyboardFocus += (s, a) =>
+        {
+            if (!Editing || !string.IsNullOrWhiteSpace(tb.Text) || !rows.Children.Contains(dp)) return;
+            if (a.NewFocus is TextBox other && other != tb && (rows.IsAncestorOf(other) || other == title))
+            {
+                It.Entries.Remove(e);
+                rows.Children.Remove(dp);
+                UpdateProgress();
+                B.CardLayoutChanged(this);
+            }
+        };
         dp.Children.Add(tb);
         Paint(dp, e, sw);
         return dp;
@@ -147,8 +182,11 @@ public sealed class ListCard : CardView
             case Key.Enter:
                 {
                     a.Handled = true;
-                    // text after the caret moves to a new item
+                    // Enter on an empty item does nothing (no pile of empty items)
+                    if (string.IsNullOrWhiteSpace(tb.Text)) break;
+                    // text after the caret moves to a new item; an empty item right below is reused
                     var rest = tb.Text[tb.CaretIndex..];
+                    if (rest.Length == 0 && idx + 1 < It.Entries.Count && string.IsNullOrWhiteSpace(It.Entries[idx + 1].T)) { FocusRow(RowIndexOf(It.Entries[idx + 1]), true); break; }
                     tb.Text = tb.Text[..tb.CaretIndex];
                     AddRow(idx + 1, rest, 0);
                     break;
@@ -227,6 +265,7 @@ public sealed class ListCard : CardView
         Editing = true;
         title.IsReadOnly = false; title.IsHitTestVisible = true;
         title.Visibility = Visibility.Visible;
+        UpdateTitleHint();
         RebuildRows();
         foreach (DockPanel dp in rows.Children) { var tb = (TextBox)dp.Children[1]; tb.IsReadOnly = false; tb.IsHitTestVisible = true; }
         add.Visibility = Visibility.Visible;
@@ -257,6 +296,7 @@ public sealed class ListCard : CardView
         It.Entries.RemoveAll(e => string.IsNullOrWhiteSpace(e.T));
         foreach (var e in It.Entries) e.T = e.T.Trim();
         title.IsReadOnly = true; title.IsHitTestVisible = false;
+        titleHint.Visibility = Visibility.Collapsed;
         add.Visibility = Visibility.Collapsed;
         RebuildRows();
         UpdateProgress();
@@ -1064,6 +1104,17 @@ public sealed class VideoCard : CardView
     }
 
     public override void Unload() { try { me.Stop(); me.Close(); } catch { } tick.Stop(); }
+
+    /// <summary>Pauses playback (window minimized / hidden in the tray).</summary>
+    public void Pause()
+    {
+        if (!playing) return;
+        try { me.Pause(); } catch { }
+        playing = false;
+        UpdateUi();
+    }
+
+    public bool IsPlaying => playing;
 }
 
 // =====================================================================================

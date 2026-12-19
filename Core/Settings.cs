@@ -11,7 +11,9 @@ public sealed class Settings
     public string Theme { get; set; } = "night";
     public bool Motion { get; set; } = true;
     public bool WheelZoom { get; set; }
-    public bool ShowMap { get; set; }
+    public bool ShowMap { get; set; } = true;
+    /// <summary>0.0.3: the mini map became on by default; turned on once for existing settings too.</summary>
+    public bool MapDefault003 { get; set; }
     public double SideW { get; set; } = 276;
     public bool SideHidden { get; set; }
     public double PreviewW { get; set; } = 560;
@@ -60,6 +62,7 @@ public sealed class Settings
     /// <summary>Old Defter ids → English ids.</summary>
     Settings Upgrade()
     {
+        if (!MapDefault003) { ShowMap = true; MapDefault003 = true; }
         Theme = LegacyNames.Theme(Theme);
         NewPageBg = LegacyNames.Backdrop(NewPageBg);
         return this;

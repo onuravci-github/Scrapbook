@@ -49,7 +49,7 @@ public sealed partial class MainWindow : Window, IBoardHost
 
         Board.Host = this;
         Board.SelectionChanged += () => UpdateTop();
-        BoardView.ShowMap = Cfg.ShowMap;
+        Board.SetMap(Cfg.ShowMap);
         BackdropView.Motion = Cfg.Motion;
 
         saveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
@@ -57,12 +57,35 @@ public sealed partial class MainWindow : Window, IBoardHost
 
         PreviewKeyDown += OnWinKey;
         PreviewKeyUp += (s, e) => { if (e.Key == Key.Space) Board.SetSpace(false); };
-        StateChanged += (s, e) => Board.RefreshMotion();
+        StateChanged += (s, e) => { if (WindowState == WindowState.Minimized) EnterBackground(); Board.RefreshMotion(); };
         Activated += (s, e) => Board.RefreshMotion();
         Deactivated += (s, e) => Board.RefreshMotion();
         Closing += OnClosing;
-        SourceInitialized += (s, e) => Native.DarkTitle(this, Theme.Current.Dark);
+        SourceInitialized += (s, e) =>
+        {
+            Native.DarkTitle(this, Theme.Current.Dark);
+            System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(NoAltMenu);
+        };
         Theme.Changed += () => { Native.DarkTitle(this, Theme.Current.Dark); Board.ApplyStyle(); Board.UpdateOverlay(); RebuildSide(); };
+    }
+
+    /// <summary>
+    /// Pressing and releasing Alt alone makes Windows enter the (invisible) system-menu mode: mouse input then goes to the
+    /// menu loop, so a middle-button pan "freezes" until the button is released. Swallow that keyboard menu activation
+    /// (SC_KEYMENU with no key); Alt+Space (window menu) and Alt+F4 keep working.
+    /// </summary>
+    /// <summary>Tests: how many times the window entered a menu loop.</summary>
+    public static int MenuLoops;
+
+    static IntPtr NoAltMenu(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
+#if LOCAL_TESTS
+        if (msg == 0x0211) MenuLoops++;   // WM_ENTERMENULOOP (tests count it)
+        if (Environment.GetEnvironmentVariable("SCRAPBOOK_TEST_NO_ALT_FIX") == "1") return IntPtr.Zero;   // tests: reproduce the old behaviour
+#endif
+        if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_KEYMENU && lParam == IntPtr.Zero) handled = true;
+        return IntPtr.Zero;
     }
 
     public void Open(Notebook nb)

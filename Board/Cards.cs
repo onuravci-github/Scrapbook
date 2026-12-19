@@ -13,7 +13,7 @@ public abstract class CardView : Grid
     protected readonly Border body = new();
     readonly RotateTransform rot = new();
     readonly StackPanel foot = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false, Margin = new Thickness(2, 0, 0, -28), Height = 23 };
-    readonly Border starBadge;
+    readonly Border starBadge, lockBadge;
     readonly Border ambient;
     readonly BlurEffect ambientBlur;
     readonly TranslateTransform lift = new();
@@ -44,6 +44,16 @@ public abstract class CardView : Grid
         };
         Children.Add(starBadge);
         Panel.SetZIndex(starBadge, 5);
+        // locked: small padlock badge on the top-left corner
+        lockBadge = new Border
+        {
+            Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Pal.Br("#5B6475"), BorderBrush = Pal.Br("#FFFDF5"), BorderThickness = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-9, -9, 0, 0),
+            Child = Icons.Get("lock", 11, 2.2, Pal.Br("#FFFFFF")), IsHitTestVisible = false, Effect = ShadowSoft, Visibility = Visibility.Collapsed,
+            ToolTip = Loc.T("card.locked")
+        };
+        Children.Add(lockBadge);
+        Panel.SetZIndex(lockBadge, 5);
         Focusable = false;
         Build();
         Sync();
@@ -76,6 +86,9 @@ public abstract class CardView : Grid
     public virtual bool IsInteractive(DependencyObject src) => false;
     public virtual void Unload() { }
 
+    /// <summary>Tests: is the lock badge shown?</summary>
+    public bool LockBadgeShown => lockBadge.Visibility == Visibility.Visible;
+
     public void Sync()
     {
         SyncPos();
@@ -83,6 +96,7 @@ public abstract class CardView : Grid
         body.Effect = HasShadow ? (dark ? ShadowFxDark : ShadowFx) : null;
         TextElement.SetFontFamily(body, U.Body);
         starBadge.Visibility = It.Star ? Visibility.Visible : Visibility.Collapsed;
+        lockBadge.Visibility = It.Locked ? Visibility.Visible : Visibility.Collapsed;
         BuildFoot();
         Refresh();
         ambient.Visibility = HasAmbient ? Visibility.Visible : Visibility.Collapsed;
@@ -238,6 +252,7 @@ public sealed class NoteCard : CardView
         });
         rt.PreviewKeyDown += Rt_PreviewKeyDown;
         rt.TextChanged += (s, e) => { if (Editing) B.CardLayoutChanged(this); };
+        rt.SelectionChanged += (s, e) => { if (Editing) SelectionFontChanged?.Invoke(); };
         body.Child = rt;
         fold = new SPath
         {
@@ -369,6 +384,14 @@ public sealed class NoteCard : CardView
         }
     }
 
+    /// <summary>Raised when the caret/selection moves while editing (the toolbar's size box follows it).</summary>
+    public event Action SelectionFontChanged;
+
+    /// <summary>Font size of the selection (NaN when it mixes sizes).</summary>
+    public double SelectionFontSize => rt.Selection.GetPropertyValue(TextElement.FontSizeProperty) is double d ? d : double.NaN;
+
+    public const double MinFont = 8, MaxFont = 72;
+
     public void Format(string cmd, object arg = null)
     {
         if (!Editing) BeginEdit(null);
@@ -394,12 +417,16 @@ public sealed class NoteCard : CardView
                 {
                     var v = sel.GetPropertyValue(TextElement.FontSizeProperty);
                     double s = v is double d ? d : rt.FontSize;
-                    s = cmd == "bigger" ? Math.Min(48, s + 2) : Math.Max(10, s - 2);
+                    s = cmd == "bigger" ? Math.Min(MaxFont, s + 2) : Math.Max(MinFont, s - 2);
                     sel.ApplyPropertyValue(TextElement.FontSizeProperty, s);
                     break;
                 }
+            case "size":
+                sel.ApplyPropertyValue(TextElement.FontSizeProperty, Math.Clamp(Convert.ToDouble(arg), MinFont, MaxFont));
+                break;
         }
         rt.Focus();
+        SelectionFontChanged?.Invoke();
     }
 }
 

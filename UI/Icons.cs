@@ -78,6 +78,8 @@ public static class Icons
         ["numbers"] = "M10,6 H21 M10,12 H21 M10,18 H21 M4,6 H5 V10 M4,10 H6 M6,18 H4 C4,17 6,16 6,15 A1,1 0 0 0 4,15",
         ["textcolor"] = "M4,20 H20 M6,16 L12,4 L18,16 M8.5,11 H15.5",
         ["highlight"] = "M9,11 L3,17 V20 H12 L15,17 M22,12 L17.4,16.6 A2,2 0 0 1 14.6,16.6 L9.4,11.4 A2,2 0 0 1 9.4,8.6 L14,4",
+        ["textsmaller"] = "M3,7 V4 H13 V7 M8,4 V20 M6,20 H10 M15,16 H21",
+        ["textbigger"] = "M3,7 V4 H13 V7 M8,4 V20 M6,20 H10 M15,16 H21 M18,13 V19",
         ["textsize"] = "M3,7 V4 H13 V7 M8,4 V20 M6,20 H10 M15,13 V11 H21 V13 M18,11 V20 M16.5,20 H19.5",
         ["chevdown"] = "M6,9 L12,15 L18,9",
         ["chevright"] = "M9,6 L15,12 L9,18",

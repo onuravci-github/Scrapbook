@@ -72,6 +72,7 @@ public sealed partial class MainWindow
     {
         if (ReallyQuit || TestMode.Active || !Cfg.Tray || tray == null) return false;
         Board.EndEdit();
+        EnterBackground();
         if (previewCol.Width.Value > 0 || web != null) ClosePreview();   // don't let WebView2 hold memory while in the tray
         SaveNow(false);
         Cfg.Max = WindowState == WindowState.Maximized;
@@ -82,7 +83,7 @@ public sealed partial class MainWindow
         if (!Cfg.TrayHintShown)
         {
             Cfg.TrayHintShown = true; Cfg.Save();
-            AlarmToast.Show(Loc.T("tray.hint.when"), Loc.T("tray.hint.title"), Loc.T("tray.hint.sub"), false, false);
+            AlarmToast.Show(Loc.T("tray.hint.when"), Loc.T("tray.hint.title"), Loc.T("tray.hint.sub"), false, false, autoCloseSeconds: 10);
         }
         return true;
     }
@@ -91,6 +92,19 @@ public sealed partial class MainWindow
     {
         ReallyQuit = true;
         Close();
+    }
+
+    /// <summary>
+    /// Minimized or hidden in the tray: pause sound and video and stop everything that redraws
+    /// (animated backgrounds stop by themselves when the window is not visible). Reminders keep running.
+    /// </summary>
+    public void EnterBackground()
+    {
+        if (Player.CurrentId != null && Player.IsPlaying(Player.CurrentId)) Player.Pause();
+        foreach (var v in Board.Cards.OfType<VideoCard>()) v.Pause();
+        Board.StopAnimations();
+        Board.RefreshMotion();
+        Store.Log("background: media paused, animations stopped");
     }
 
     /// <summary>On Windows shutdown: end editing, write the notebook and settings synchronously, close without hiding to the tray.</summary>

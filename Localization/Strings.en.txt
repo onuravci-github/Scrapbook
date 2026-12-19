@@ -485,3 +485,12 @@ update.whatsNew=What's new
 update.install=Update
 update.later=Later
 update.skip=Skip this version
+
+# ==== 0.0.3
+bar.smaller=Smaller text
+bar.textSize=Text size (type a number, Enter)
+card.locked=Locked
+board.addVideo=Add video
+board.filterVideos=Videos
+ctx.video=Video…
+card.listTitle=List title

@@ -10,7 +10,9 @@ public sealed partial class BoardView
     StackPanel dockPanel, barPanel;
     TextBlock zoomText;
     Minimap minimap;
-    public static bool ShowMap = false;
+    public static bool ShowMap = true;
+    public bool MapVisible => mapBox?.Visibility == Visibility.Visible;
+    ToggleButton mapToggle;
 
     void BuildUi()
     {
@@ -40,7 +42,8 @@ public sealed partial class BoardView
         zp.Children.Add(U.Sep());
         zp.Children.Add(U.IconBtn("fit", Loc.T("board.fitAll"), Fit, 16));
         zp.Children.Add(U.IconBtn("home", Loc.T("board.home"), () => Home(), 16));
-        zp.Children.Add(U.IconToggle("map", Loc.T("board.minimap"), ShowMap, on => { ShowMap = on; mapBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed; minimap.InvalidateVisual(); }, 16));
+        mapToggle = U.IconToggle("map", Loc.T("board.minimap"), ShowMap, on => SetMap(on), 16);
+        zp.Children.Add(mapToggle);
         zoomPill = Floating(zp, 4);
         zoomPill.HorizontalAlignment = HorizontalAlignment.Right;
         zoomPill.VerticalAlignment = VerticalAlignment.Bottom;
@@ -57,6 +60,33 @@ public sealed partial class BoardView
 
         ViewChanged += () => zoomText.Text = Math.Round(Z * 100) + "%";
         BuildDock();
+    }
+
+    /// <summary>Text size: smaller / size box (type a number, Enter) / bigger. Follows the caret.</summary>
+    FrameworkElement FontSizeStepper(NoteCard nc)
+    {
+        var box = new TextBox { Width = 34, Height = 24, FontSize = 12.5, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0) };
+        box.Style = U.S("Field");
+        box.Padding = new Thickness(0);
+        void Show() { var s = nc.SelectionFontSize; if (!box.IsKeyboardFocused) box.Text = double.IsNaN(s) ? "" : Math.Round(s).ToString(); }
+        void Apply() { if (double.TryParse(box.Text, out var v)) nc.Format("size", v); Show(); }
+        box.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; Apply(); } else if (e.Key == Key.Escape) { e.Handled = true; Show(); nc.Format("none"); } };
+        box.LostKeyboardFocus += (s, e) => Show();
+        nc.SelectionFontChanged += Show;
+        Show();
+        var smaller = U.IconBtn("textsmaller", Loc.T("bar.smaller"), () => { nc.Format("smaller"); Show(); }, 17);
+        var bigger = U.IconBtn("textbigger", Loc.T("bar.bigger"), () => { nc.Format("bigger"); Show(); }, 17);
+        return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { smaller, box, bigger } };
+    }
+
+    /// <summary>Shows/hides the mini map (also used at start-up to apply the saved setting).</summary>
+    public void SetMap(bool on)
+    {
+        ShowMap = on;
+        if (mapBox == null) return;
+        mapBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (mapToggle != null && mapToggle.IsChecked != on) mapToggle.IsChecked = on;
+        minimap.InvalidateVisual();
     }
 
     static Border Floating(UIElement child, double pad)
@@ -100,6 +130,7 @@ public sealed partial class BoardView
         dockPanel.Children.Add(A("list", Loc.T("dock.list"), Kind.List));
         dockPanel.Children.Add(A("heading", Loc.T("dock.heading"), Kind.Heading));
         dockPanel.Children.Add(A("image", Loc.T("kind.image"), Kind.Image));
+        dockPanel.Children.Add(A("video", Loc.T("kind.video"), Kind.Video));
         dockPanel.Children.Add(A("mic", Loc.T("kind.audioRec"), Kind.Audio));
         dockPanel.Children.Add(A("link", Loc.T("kind.link"), Kind.Link));
         dockPanel.Children.Add(A("file", Loc.T("kind.file"), Kind.File));
@@ -176,7 +207,7 @@ public sealed partial class BoardView
                 var hl = B("highlight", Loc.T("bar.highlight"), () => { });
                 hl.Click += (s, e) => TextColorPopup(hl, nc, true);
                 Add(hl);
-                Add(B("textsize", Loc.T("bar.bigger"), () => nc.Format("bigger")));
+                Add(FontSizeStepper(nc));
                 Add(U.Sep());
             }
             Add(U.IconToggle("pen", Loc.T("bar.handwriting"), nc.It.Font == "hand", on => { nc.It.Font = on ? "hand" : null; nc.Refresh(); Commit(); }, 17));

@@ -107,6 +107,13 @@ public sealed partial class BoardView : Grid
     }
 
     public void RefreshMotion() => backdrop.UpdateTimer();
+
+    /// <summary>Stops a running view animation (it would otherwise keep CompositionTarget.Rendering busy).</summary>
+    public void StopAnimations()
+    {
+        if (anim == null) return;
+        CompositionTarget.Rendering -= anim; anim = null;
+    }
     public void RefreshBackdrop() => backdrop.ApplyFx();
 
     CardView AddView(Item it)
@@ -322,6 +329,7 @@ public sealed partial class BoardView : Grid
     Mode mode;
     Point downScreen, lastScreen;
     CardView pressCard;
+    DependencyObject pressSrc;
     bool pressWasSelected;
     readonly Dictionary<CardView, Point> dragStart = new();
     Rect marquee;
@@ -391,6 +399,7 @@ public sealed partial class BoardView : Grid
             Keyboard.Focus(this);
             if (e.ClickCount == 2)
             {
+                if (card is InkCard inkd && SplitStroke(inkd, src)) return;
                 if (card.CanEdit && card is not (LinkCard or FileCard) && !(card is ImageCard ic && ic.It.Style is not (null or "polaroid"))) BeginEdit(card, ToWorld(sp));
                 else card.Open();
                 return;
@@ -404,6 +413,7 @@ public sealed partial class BoardView : Grid
             }
             else if (!Sel.Contains(card)) Select(new[] { card });
             pressCard = card;
+            pressSrc = src;
             StartMode(Mode.PressCard);
             return;
         }
@@ -494,6 +504,8 @@ public sealed partial class BoardView : Grid
         switch (m)
         {
             case Mode.PressCard:
+                // a click on one stroke of a selected multi-stroke drawing: select just that stroke
+                if (pressWasSelected && pressCard is InkCard ink && Sel.Count == 1 && SplitStroke(ink, pressSrc)) break;
                 // second click on the selected card: edit
                 if (pressWasSelected && pressCard != null && pressCard.CanEdit && Sel.Count == 1 && !pressCard.It.Locked
                     && !(pressCard is ImageCard) && !(pressCard is FrameCard))

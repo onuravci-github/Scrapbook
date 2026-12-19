@@ -50,8 +50,9 @@ public sealed partial class BoardView
         ctxWorld = null;
         switch (k)
         {
-            case Kind.Image: PickFiles(c, true); return;
-            case Kind.File: PickFiles(c, false); return;
+            case Kind.Image: PickFiles(c, "image"); return;
+            case Kind.Video: PickFiles(c, "video"); return;
+            case Kind.File: PickFiles(c, null); return;
             case Kind.Audio: StartRecording(c); return;
             case Kind.Link: AskLink(c); return;
         }
@@ -83,12 +84,15 @@ public sealed partial class BoardView
         }
     }
 
-    void PickFiles(Point at, bool images)
+    void PickFiles(Point at, string kind)
     {
+        string Pat(string[] ext) => string.Join(";", ext.Select(e => "*" + e));
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Multiselect = true, Title = images ? Loc.T("board.addImage") : Loc.T("board.addFile"),
-            Filter = (images ? Loc.T("board.filterImages") + "|*.png;*.jpg;*.jpeg;*.jfif;*.gif;*.bmp;*.webp;*.tif;*.tiff;*.heic|" : "") + Loc.T("board.filterAll") + "|*.*"
+            Multiselect = true,
+            Title = kind == "image" ? Loc.T("board.addImage") : kind == "video" ? Loc.T("board.addVideo") : Loc.T("board.addFile"),
+            Filter = (kind == "image" ? Loc.T("board.filterImages") + "|*.png;*.jpg;*.jpeg;*.jfif;*.gif;*.bmp;*.webp;*.tif;*.tiff;*.heic|"
+                    : kind == "video" ? Loc.T("board.filterVideos") + "|" + Pat(U.VideoExt) + "|" : "") + Loc.T("board.filterAll") + "|*.*"
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) == true) _ = ImportFiles(dlg.FileNames, at);
     }
@@ -523,6 +527,29 @@ public sealed partial class BoardView
         Commit();
     }
 
+    /// <summary>
+    /// Strokes drawn one after another share one drawing card (moved as a group). Clicking a stroke of the selected
+    /// group, or double-clicking it, takes that stroke out into its own card and selects it, so it can be moved,
+    /// recolored or deleted alone. Returns false when there is no stroke under the pointer or the card has one stroke.
+    /// </summary>
+    public bool SplitStroke(InkCard card, DependencyObject src)
+    {
+        InkStroke s = null;
+        for (var d = src; d != null && d != card; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is FrameworkElement fe && fe.Tag is InkStroke st) { s = st; break; }
+        if (s == null || card.It.Strokes.Count < 2 || card.It.Rot != 0 || card.It.Locked || !card.It.Strokes.Contains(s)) return false;
+        card.It.Strokes.Remove(s);
+        var ni = new Item { Kind = Kind.Ink, X = card.It.X, Y = card.It.Y, W = 10, H = 10, Color = card.It.Color, Strokes = new List<InkStroke> { s } };
+        InkCard.Normalize(ni);
+        InkCard.Normalize(card.It);
+        card.It.Modified = DateTime.Now;
+        card.Sync();
+        if (lastInk == card) lastInk = null;
+        AddItem(ni, commit: false, select: true);
+        Commit();
+        return true;
+    }
+
     void EraseAt(Point w)
     {
         double r = 7 / Z;
@@ -569,7 +596,7 @@ public sealed partial class BoardView
     public void ToggleLock()
     {
         bool on = !Sel.All(v => v.It.Locked);
-        foreach (var v in Sel) v.It.Locked = on;
+        foreach (var v in Sel) { v.It.Locked = on; v.Sync(); }
         Commit(); BuildBar();
     }
 
@@ -769,6 +796,7 @@ public sealed partial class BoardView
             Add(Loc.T("kind.list"), "list", Kind.List, "L");
             Add(Loc.T("ctx.heading"), "heading", Kind.Heading, "T");
             Add(Loc.T("ctx.image"), "image", Kind.Image, null);
+            Add(Loc.T("ctx.video"), "video", Kind.Video, null);
             Add(Loc.T("kind.audioRec"), "mic", Kind.Audio, null);
             Add(Loc.T("ctx.link"), "link", Kind.Link, null);
             Add(Loc.T("ctx.file"), "file", Kind.File, null);
@@ -796,7 +824,7 @@ public sealed partial class BoardView
     public Item PlannedItem(Kind k)
     {
         var it = NewItem(k, ViewCenterWorld);
-        if (k is not (Kind.Image or Kind.File or Kind.Audio or Kind.Link)) FreeSpot(it);
+        if (k is not (Kind.Image or Kind.Video or Kind.File or Kind.Audio or Kind.Link)) FreeSpot(it);
         return it;
     }
 
@@ -806,7 +834,7 @@ public sealed partial class BoardView
         double gw = it.W, gh = k is Kind.Note ? 150 : k == Kind.List ? 140 : k == Kind.Link ? 120 : k == Kind.File ? 76 : it.H;
         var acc = (Brush)Application.Current.Resources["C.Accent"];
         var sw = Pal.Get(it.Color);
-        string icon = k switch { Kind.Note => "sticky", Kind.List => "list", Kind.Heading => "heading", Kind.Image => "image", Kind.Audio => "mic", Kind.Link => "link", Kind.File => "file", Kind.Frame => "frame", _ => "plus" };
+        string icon = k switch { Kind.Note => "sticky", Kind.List => "list", Kind.Heading => "heading", Kind.Image => "image", Kind.Video => "video", Kind.Audio => "mic", Kind.Link => "link", Kind.File => "file", Kind.Frame => "frame", _ => "plus" };
         string name = it.KindName;
         FrameworkElement inner;
         Brush fill = Pal.Br(sw.Fill);

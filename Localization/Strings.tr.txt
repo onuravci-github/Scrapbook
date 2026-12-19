@@ -485,3 +485,12 @@ update.whatsNew=Yenilikler
 update.install=Güncelle
 update.later=Sonra
 update.skip=Bu sürümü atla
+
+# ==== 0.0.3
+bar.smaller=Yazıyı küçült
+bar.textSize=Yazı boyutu (sayı yaz, Enter)
+card.locked=Kilitli
+board.addVideo=Video ekle
+board.filterVideos=Videolar
+ctx.video=Video…
+card.listTitle=Liste başlığı
