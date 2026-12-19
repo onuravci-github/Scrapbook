@@ -85,6 +85,17 @@ public partial class App : Application
         }
 #endif
 
+        // encrypted notebook: remembered key, otherwise the lock screen (closing it quits)
+        Vault.CleanTemp();
+        if (Vault.Enabled && !Vault.TryUnlockRemembered())
+        {
+            if (!LockWindow.Ask()) { Shutdown(); return; }
+        }
+        else if (Vault.NeedsConversion)
+        {
+            try { Vault.Convert(); } catch (Exception ex) { Store.Log("resume encryption change: " + ex.Message); }
+        }
+
         var nb = Store.Load();
         var win = new MainWindow(cfg);
         MainWindow = win;
@@ -94,6 +105,12 @@ public partial class App : Application
 #if LOCAL_TESTS
         if (test != null) _ = TestRunner.Run(win, test, Arg("out") ?? Path.Combine(Store.Root, "test"));
 #endif
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Vault.CleanTemp();   // decrypted copies made for other programs
+        base.OnExit(e);
     }
 
     /// <summary>Windows is shutting down or the user is signing out: write the notebook and settings to disk now.</summary>

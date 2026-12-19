@@ -1075,7 +1075,7 @@ public sealed class VideoCard : CardView
     {
         var path = Store.PathOf(It);
         if (path == null || !File.Exists(path)) { B.Host?.Toast(Loc.T("card.videoMissing")); return; }
-        if (me.Source == null) me.Source = new Uri(path);
+        if (me.Source == null) me.Source = new Uri(Vault.PlainPath(path));
         if (playing) { me.Pause(); playing = false; }
         else { Player.Stop(); me.Visibility = Visibility.Visible; me.Play(); playing = true; }
         UpdateUi();

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuses a commit that would add a Google OAuth client secret, a client id or a client_secret*.json file.
+# Enable once per clone:  git config core.hooksPath .githooks
+bad=0
+for f in $(git diff --cached --name-only --diff-filter=ACMR); do
+  case "$(basename "$f")" in client_secret*.json|GoogleClient.g.cs) echo "pre-commit: refusing to commit $f"; bad=1; continue;; esac
+  if git show ":$f" 2>/dev/null | grep -aEq 'GOCSP[X]-|[0-9]{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com'; then
+    echo "pre-commit: $f contains a Google OAuth client id or secret"; bad=1
+  fi
+done
+exit $bad

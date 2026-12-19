@@ -20,6 +20,7 @@ reminders from the tray — all stored locally in a single folder you own.
 - **Themes and backgrounds:** six notebook themes, solid papers, animated and textured backgrounds, lined/grid/dotted patterns.
 - **Link preview panel** (Microsoft Edge WebView2) — it is fully shut down when you close it, so it uses no memory afterwards.
 - Undo/redo per page, automatic daily backups, export a page as PNG.
+- **Optional encryption** of the notebook and its media, and **encrypted backups** to a folder or Google Drive (see below).
 - English and Turkish interface (Settings → Language).
 
 ![Look panel](docs/en-look.png)
@@ -41,7 +42,7 @@ Measured memory use (working set, Windows 10, sample notebook):
 
 ## Installation
 
-1. Download `Scrapbook-0.0.1-Setup.exe` from the Releases page and run it. No administrator rights are needed; it installs to `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` and adds a Start menu shortcut (and a desktop shortcut, unless you untick it).
+1. Download `Scrapbook-0.0.4-Setup.exe` from the Releases page and run it. No administrator rights are needed; it installs to `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` and adds a Start menu shortcut (and a desktop shortcut, unless you untick it).
 2. The installer is not code-signed, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info → Run anyway**.
 3. Uninstall from *Settings → Apps*. Your notebook is never deleted; settings and cache are removed only if you tick *Also delete my settings and data*.
 
@@ -65,14 +66,44 @@ The check sends only the request itself (no IDs, no usage data).
 Coming from the older *Defter* app? On first start Scrapbook copies `Documents\Defter` to `Documents\Scrapbook` and `%APPDATA%\Defter` to `%APPDATA%\Creaps\Scrapbook`, converting file names and ids to the new ones. The old folders are left untouched.
 "Start with Windows" adds `Creaps.Scrapbook` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; turning it off (or uninstalling) removes it.
 
+## Encryption and backups
+
+Settings → *Encryption and backup*.
+
+- **Encrypt notebook (optional):** the notebook and every photo, recording and file in it are encrypted on disk with
+  AES-256-GCM. Your password goes through PBKDF2-SHA256 (600 000 iterations, random salt) and unlocks a random data key,
+  so changing the password is instant. Scrapbook asks for the password when it starts; *Remember on this PC* keeps the
+  key protected by Windows (DPAPI, your user account only).
+- **Recovery code:** shown once when you turn encryption on. If you forget your password, it is the only way in —
+  write it down. Turning encryption on or off converts the files one by one (encrypt, verify, replace); if it is
+  interrupted, nothing is lost and it continues the next time.
+- **Backups** are single `.scrapbook-backup` files, **always encrypted** (with the notebook password, or with a separate
+  backup password when the notebook itself is not encrypted). Photos are scaled down to 2560 px; videos are left out
+  unless you include them. Destinations: a folder of your choice and/or **Google Drive**. Automatic: when closing or
+  once a day; the last 10 are kept. *Restore* saves a copy of the current notebook first.
+- **Google Drive:** you sign in with Google in your browser. Scrapbook asks only for the `drive.file` permission, so it
+  can see only the files it created itself (its "Creaps Scrapbook" folder), nothing else in your Drive. The sign-in is
+  kept protected by Windows; *Disconnect* revokes it. Your backups are encrypted before they leave your PC.
+- [Privacy policy](https://onuravci-github.github.io/privacy.html)
+
 ## Building from source
 
 Requirements: .NET 10 SDK; for the installer, `creaps-pack.exe` from the [Creaps Installer](https://github.com/onuravci-github/CreapsInstaller) (`..\CreapsInstaller\Dist\creaps-pack.exe`, or set `CREAPS_PACK`).
 
 - `Build.cmd` — double-click to build. Output: `App\Scrapbook.exe`, log: `build.log`. Works even while the app is running.
-- `Package.cmd` — builds a release and creates `Dist\Scrapbook-0.0.1-Setup.exe` and its `.sha256` (log: `package.log`). The installer settings are in `Installer\manifest.json`.
+- `Package.cmd` — builds a release and creates `Dist\Scrapbook-0.0.4-Setup.exe` and its `.sha256` (log: `package.log`). The installer settings are in `Installer\manifest.json`.
 
 Or from a terminal: `dotnet publish Scrapbook.csproj -c Release -o App`.
+
+**Google Drive backup in your own build.** The OAuth client is never in the repository. At build time
+`GoogleClient.targets` reads a Google "Desktop app" client file from the `CREAPS_GOOGLE_OAUTH` environment variable
+(full path) or from `..\_Brand\client_secret_*.json`, and embeds it into the build (a generated file under `obj\`).
+Without one, the app builds fine and the Google Drive option is simply hidden. To make your own client:
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Configure the OAuth consent screen and add the scope `https://www.googleapis.com/auth/drive.file`.
+3. Create credentials → *OAuth client ID* → application type **Desktop app**, download the JSON.
+4. Set `CREAPS_GOOGLE_OAUTH` to that file's path and build. Never commit the file (`.gitignore` and the
+   `.githooks/pre-commit` check refuse it; enable the hook with `git config core.hooksPath .githooks`).
 UI texts are in `Localization\Strings.en.txt` and `Strings.tr.txt`.
 
 ## Third-party components
@@ -107,6 +138,7 @@ günlük tut, hatırlatıcılar tepsiden çalsın. Her şey senin bilgisayarınd
 - **Bağlantı önizleme paneli** (Microsoft Edge WebView2): kapatınca tamamen kapanır, sonra bellek tutmaz.
 - Sayfa başına geri al/yinele, otomatik günlük yedek, sayfayı PNG olarak kaydetme.
 - İngilizce ve Türkçe arayüz (Ayarlar → Dil).
+- Defter ve medyası için **isteğe bağlı şifreleme**, klasöre ya da Google Drive'a **şifreli yedek** (aşağıda).
 
 ![Görünüm paneli](docs/tr-look.png)
 
@@ -127,7 +159,7 @@ günlük tut, hatırlatıcılar tepsiden çalsın. Her şey senin bilgisayarınd
 
 ## Kurulum
 
-1. Releases sayfasından `Scrapbook-0.0.1-Setup.exe` dosyasını indirip çalıştır. Yönetici izni gerekmez; `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` klasörüne kurulur, Başlat menüsüne (işareti kaldırmazsan masaüstüne de) kısayol ekler.
+1. Releases sayfasından `Scrapbook-0.0.4-Setup.exe` dosyasını indirip çalıştır. Yönetici izni gerekmez; `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` klasörüne kurulur, Başlat menüsüne (işareti kaldırmazsan masaüstüne de) kısayol ekler.
 2. Kurulum dosyası imzasız olduğu için Windows SmartScreen *"Windows bilgisayarınızı korudu"* diyebilir. **Ek bilgi → Yine de çalıştır**'a tıkla.
 3. Kaldırma: *Ayarlar → Uygulamalar*. Defterin asla silinmez; ayarlar ve önbellek yalnız *Ayarlarımı ve verilerimi de sil* kutusunu işaretlersen silinir.
 
@@ -151,14 +183,39 @@ Denetim yalnız isteğin kendisini gönderir (kimlik ya da kullanım verisi yok)
 Eski *Defter* uygulamasından mı geliyorsun? İlk açılışta Scrapbook `Belgeler\Defter` klasörünü `Belgeler\Scrapbook`'a, `%APPDATA%\Defter` klasörünü `%APPDATA%\Creaps\Scrapbook`'a kopyalar; dosya adlarını ve kimlikleri yenilerine çevirir. Eski klasörlere dokunulmaz.
 "Windows açılınca başlasın" ayarı `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` altına `Creaps.Scrapbook` yazar; ayar kapatılınca (ya da uygulama kaldırılınca) silinir.
 
+## Şifreleme ve yedekler
+
+Ayarlar → *Şifreleme ve yedek*.
+
+- **Defteri şifrele (isteğe bağlı):** defter ve içindeki her fotoğraf, kayıt ve dosya diskte AES-256-GCM ile şifrelenir.
+  Parolan PBKDF2-SHA256'dan (600 000 tur, rastgele tuz) geçer ve rastgele bir veri anahtarını açar; parola değiştirmek
+  bu yüzden anında olur. Scrapbook açılışta parolayı sorar; *Bu bilgisayarda hatırla* anahtarı Windows korumasıyla
+  (DPAPI, yalnız senin kullanıcı hesabın) saklar.
+- **Kurtarma kodu:** şifrelemeyi açarken bir kez gösterilir. Parolanı unutursan tek yol odur, bir yere yaz. Şifrelemeyi
+  açıp kapatmak dosyaları tek tek dönüştürür (şifrele, doğrula, değiştir); yarıda kalırsa bir şey kaybolmaz, sonraki
+  açılışta devam eder.
+- **Yedekler** tek bir `.scrapbook-backup` dosyasıdır ve **her zaman şifrelidir** (defter parolasıyla; defter şifreli
+  değilse ayrı bir yedek parolasıyla). Fotoğraflar 2560 piksele küçültülür; videolar istersen eklenir. Hedef: seçtiğin
+  bir klasör ve/veya **Google Drive**. Otomatik: kapatırken ya da günde bir; son 10 yedek tutulur. *Geri yükle* önce
+  şu anki defterin bir kopyasını alır.
+- **Google Drive:** tarayıcında Google ile giriş yaparsın. Scrapbook yalnız `drive.file` izni ister; yani yalnız kendi
+  oluşturduğu dosyaları ("Creaps Scrapbook" klasörü) görebilir, Drive'ındaki başka hiçbir şeyi göremez. Giriş Windows
+  korumasıyla saklanır; *Bağlantıyı kes* izni geri alır. Yedeklerin bilgisayarından çıkmadan önce şifrelenir.
+- [Gizlilik politikası](https://onuravci-github.github.io/privacy.html)
+
 ## Kaynaktan derleme
 
 Gerekenler: .NET 10 SDK; kurulum dosyası için [Creaps Installer](https://github.com/onuravci-github/CreapsInstaller) içindeki `creaps-pack.exe` (`..\CreapsInstaller\Dist\creaps-pack.exe` ya da `CREAPS_PACK` ortam değişkeni).
 
 - `Build.cmd`: çift tıkla, derlesin. Çıktı `App\Scrapbook.exe`, log `build.log`. Uygulama açıkken de çalışır.
-- `Package.cmd`: Release derler, `Dist\Scrapbook-0.0.1-Setup.exe` ve `.sha256` dosyasını üretir (log `package.log`). Kurulum ayarları `Installer\manifest.json` içinde.
+- `Package.cmd`: Release derler, `Dist\Scrapbook-0.0.4-Setup.exe` ve `.sha256` dosyasını üretir (log `package.log`). Kurulum ayarları `Installer\manifest.json` içinde.
 
 Ekran metinleri `Localization\Strings.en.txt` ve `Strings.tr.txt` dosyalarında.
+
+**Kendi derlemende Google Drive yedeği.** OAuth istemcisi repoda asla bulunmaz. Derleme sırasında `GoogleClient.targets`,
+`CREAPS_GOOGLE_OAUTH` ortam değişkenindeki (tam yol) ya da `..\_Brand\client_secret_*.json` dosyasını okuyup derlemeye
+gömer (`obj\` altında üretilen bir dosya). Dosya yoksa uygulama yine derlenir, yalnız Google Drive seçeneği gizlenir.
+Kendi istemcini oluşturmak için yukarıdaki İngilizce bölümdeki 4 adımı izle.
 
 ## Üçüncü parti bileşenler
 

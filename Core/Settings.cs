@@ -35,6 +35,16 @@ public sealed class Settings
     public bool CheckForUpdatesAutomatically { get; set; } = true;
     public DateTime LastUpdateCheckUtc { get; set; } = DateTime.MinValue;
     public string SkippedVersion { get; set; }
+    // ---- 0.0.4: encrypted backups
+    public bool BackupToFolder { get; set; }
+    public string BackupFolder { get; set; }
+    public bool BackupToDrive { get; set; }
+    public bool BackupVideos { get; set; }
+    /// <summary>"off" | "close" | "daily"</summary>
+    public string BackupAuto { get; set; } = "daily";
+    public DateTime LastBackupUtc { get; set; } = DateTime.MinValue;
+    /// <summary>The last automatic backup could not finish (offline): try again later.</summary>
+    public bool BackupPending { get; set; }
 
     static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
     public static string FilePath => Path.Combine(Store.AppDataDir, "settings.json");

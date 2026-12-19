@@ -83,6 +83,7 @@ public static class Native
     /// <summary>Shell thumbnail (video, pdf, etc.). Null if unavailable.</summary>
     public static BitmapSource Thumbnail(string path, int size)
     {
+        path = Vault.PlainPath(path) ?? path;   // encrypted media: the shell reads a decrypted temp copy
         IntPtr hbm = IntPtr.Zero;
         try
         {
@@ -126,12 +127,14 @@ public static class Native
 
     public static void Open(string pathOrUrl)
     {
+        if (File.Exists(pathOrUrl)) pathOrUrl = Vault.PlainPath(pathOrUrl) ?? pathOrUrl;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pathOrUrl) { UseShellExecute = true }); }
         catch (Exception e) { Store.Log("could not open: " + pathOrUrl + " " + e.Message); throw; }
     }
 
     public static void ShowInFolder(string path)
     {
+        path = Vault.PlainPath(path) ?? path;
         try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
     }
 }

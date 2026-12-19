@@ -81,6 +81,7 @@ public sealed class Recorder : IDisposable
             File.Copy(wav, dst);
         }
         try { File.Delete(wav); } catch { }
+        Vault.ProtectMedia(dst);
         return (name, dur);
     }
 
@@ -137,7 +138,7 @@ public static class Player
         }
         Stop();
         Mf.Init();
-        rd = new MediaFoundationReader(path);
+        rd = new MediaFoundationReader(Vault.PlainPath(path));
         ch = new NAudio.Wave.SampleProviders.SampleChannel(rd, true) { Volume = (float)(volume * volume) };
         wo = new WaveOutEvent { DesiredLatency = 120 };
         // avoid a sudden pop: short gentle fade-in
@@ -216,7 +217,7 @@ public static class AudioInfo
     public static (double dur, float[] peaks) Analyze(string path, int n = 160)
     {
         Mf.Init();
-        using var rd = new MediaFoundationReader(path);
+        using var rd = new MediaFoundationReader(Vault.PlainPath(path));
         double dur = rd.TotalTime.TotalSeconds;
         var sp = rd.ToSampleProvider();
         int ch = sp.WaveFormat.Channels;

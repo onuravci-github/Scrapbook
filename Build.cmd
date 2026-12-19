@@ -1,6 +1,8 @@
 @echo off
 rem Scrapbook - double-click to build. Output: App\Scrapbook.exe  Log: build.log
 rem Works while the app is running: the running exe/dll are renamed to *.old first.
+rem Google Drive backup: the OAuth client is embedded from %CREAPS_GOOGLE_OAUTH% or ..\_Brand\client_secret_*.json
+rem (GoogleClient.targets, generated under obj\, never in the repo). Without it the Drive option is hidden.
 setlocal
 cd /d "%~dp0"
 set "OUT=%~dp0App"

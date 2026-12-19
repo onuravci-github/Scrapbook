@@ -1,6 +1,8 @@
 @echo off
 rem Release build without test code, then Dist\Scrapbook-<version>-Setup.exe (+ .sha256) with the Creaps Installer.
 rem creaps-pack: %CREAPS_PACK%, or ..\CreapsInstaller\Dist\creaps-pack.exe (run CreapsInstaller\Package.cmd once).
+rem Google Drive backup: the OAuth client is embedded from %CREAPS_GOOGLE_OAUTH% or ..\_Brand\client_secret_*.json
+rem (see package.log: "Google client: embedded" / "not found").
 setlocal
 cd /d "%~dp0"
 if exist Dist\publish rmdir /s /q Dist\publish

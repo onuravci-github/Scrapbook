@@ -546,8 +546,10 @@ public sealed partial class MainWindow
                 int n = Store.CleanupMedia(Book);
                 Toast(n > 0 ? Loc.F("settings.cleanedMedia", n) : Loc.T("settings.noUnusedMedia"));
             });
+            Row("lock", Loc.T("sec.windowTitle") + "…", OpenSecurity);
             Row("help", Loc.T("help.title"), ShowHelp);
             if (UpdatesAvailable) Row("refresh", Loc.T("update.checkNow"), () => CheckForUpdates(manual: true));
+            Row("external", Loc.T("sec.privacy"), () => BoardView.OpenUrl(PrivacyUrl));
             Row("power", Loc.T("settings.quit"), Quit);
             var info = U.T(Loc.F("settings.stats", Book.AllPages.Count(), Book.AllItems().Count(), Txt.Size(DirSize(Store.MediaDir))) + "  ·  " + AppPaths.Name + " " + AppVersion, 11.5, "Sub");
             info.Margin = new Thickness(4, 10, 0, 0);

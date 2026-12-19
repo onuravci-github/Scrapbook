@@ -37,6 +37,7 @@ public static class Store
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(MediaDir);
         Directory.CreateDirectory(BackupDir);
+        Vault.Load();
     }
 
     public static void Log(string s)
@@ -56,12 +57,13 @@ public static class Store
             try
             {
                 if (!File.Exists(f)) continue;
-                var nb = JsonSerializer.Deserialize<Notebook>(File.ReadAllText(f), Json.Opt);
+                var nb = JsonSerializer.Deserialize<Notebook>(Vault.ReadNotebookFile(f), Json.Opt);
                 if (nb?.Sections == null) continue;
                 Normalize(nb);
                 if (f != DataFile) Log("main file unreadable, used .bak");
                 return nb;
             }
+            catch (UnauthorizedAccessException) { throw; }   // locked: never fall back to an empty notebook
             catch (Exception e) { Log("load error " + f + ": " + e.Message); }
         }
         if (File.Exists(DataFile))
@@ -108,6 +110,8 @@ public static class Store
     }
 
     static readonly object saveLock = new();
+    /// <summary>Held while notebook.json is written (encryption changes take it too).</summary>
+    public static object SaveLock => saveLock;
     static DateTime lastBackupDay;
 
     /// <summary>Writes the JSON text to disk (may be called from a background thread).</summary>
@@ -116,7 +120,8 @@ public static class Store
         lock (saveLock)
         {
             var tmp = DataFile + ".tmp";
-            File.WriteAllText(tmp, json);
+            var bytes = Vault.SealNotebook(System.Text.Encoding.UTF8.GetBytes(json));
+            File.WriteAllBytes(tmp, bytes);
             if (File.Exists(DataFile))
                 File.Replace(tmp, DataFile, DataFile + ".bak", true);
             else
@@ -129,7 +134,7 @@ public static class Store
                 try
                 {
                     var bf = Path.Combine(BackupDir, BackupPrefix + $"{today:yyyy-MM-dd}.json");
-                    if (!File.Exists(bf)) File.WriteAllText(bf, json);
+                    if (!File.Exists(bf)) File.WriteAllBytes(bf, bytes);
                     var old = Directory.GetFiles(BackupDir, BackupPrefix + "*.json").OrderByDescending(x => x).Skip(20);
                     foreach (var o in old) File.Delete(o);
                 }
@@ -162,7 +167,13 @@ public static class Store
         if (!File.Exists(dst))
         {
             var tmp = dst + ".tmp";
-            File.Copy(path, tmp, true);
+            if (Vault.Sealing)
+            {
+                // encrypted notebook: the plain file never lands in media\
+                using (var src = File.OpenRead(path))
+                using (var o = File.Create(tmp)) Aead.Encrypt(src, o, Vault.Key, Vault.MediaContext(name));
+            }
+            else File.Copy(path, tmp, true);
             File.Move(tmp, dst, true);
         }
         return name;
@@ -173,7 +184,7 @@ public static class Store
         var hash = Convert.ToHexString(SHA1.HashData(data))[..16].ToLowerInvariant();
         var name = hash + ext;
         var dst = MediaPath(name);
-        if (!File.Exists(dst)) File.WriteAllBytes(dst, data);
+        if (!File.Exists(dst)) File.WriteAllBytes(dst, Vault.Sealing ? Aead.Seal(data, Vault.Key, Vault.MediaContext(name)) : data);
         return name;
     }
 

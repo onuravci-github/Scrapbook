@@ -8,3 +8,4 @@
 *.md text eol=lf
 *.ico binary
 *.png binary
+.githooks/* text eol=lf

@@ -12,7 +12,7 @@
     <RootNamespace>Scrapbook</RootNamespace>
     <Product>Scrapbook</Product>
     <AssemblyTitle>Scrapbook</AssemblyTitle>
-    <Version>0.0.3</Version>
+    <Version>0.0.4</Version>
     <Company>Creaps</Company>
     <Authors>Onur AVCI</Authors>
     <Copyright>© 2026 Onur AVCI</Copyright>
@@ -59,5 +59,7 @@
     <EmbeddedResource Include="Localization\Strings.en.txt" LogicalName="Strings.en.txt" WithCulture="false" />
     <EmbeddedResource Include="Localization\Strings.tr.txt" LogicalName="Strings.tr.txt" WithCulture="false" />
   </ItemGroup>
+
+  <Import Project="GoogleClient.targets" />
 
 </Project>

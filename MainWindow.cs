@@ -95,6 +95,7 @@ public sealed partial class MainWindow : Window, IBoardHost
         Navigate(p);
         InitBackground();
         InitUpdates();
+        InitBackups();
     }
 
     // =============================================================== saving
@@ -128,6 +129,7 @@ public sealed partial class MainWindow : Window, IBoardHost
     void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
     {
         if (HideInsteadOfClose()) { e.Cancel = true; return; }
+        if (BackupBeforeQuit()) { e.Cancel = true; return; }   // "back up when closing": finish it, then quit
         DisposeTray();
         DisposeWeb();
         Board.EndEdit();

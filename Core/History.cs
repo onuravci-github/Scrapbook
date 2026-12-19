@@ -86,6 +86,7 @@ public sealed class History
     }
 
     public void Forget(Page p) { if (p != null) map.Remove(p.Id); }
+    public void Clear() => map.Clear();
 
     /// <summary>Tests/metrics: number of pages kept, steps and total characters.</summary>
     public (int pages, int steps, long chars) Stats() => (map.Count, map.Values.Sum(s => s.Undo.Count + s.Redo.Count), map.Values.Sum(s => s.Chars));

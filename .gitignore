@@ -57,3 +57,7 @@ ffmpeg/
 # ---- Scrapbook ----
 *.old.dll
 /*.png
+
+# Google OAuth client: never in the repo (embedded at build time from ..\_Brand or CREAPS_GOOGLE_OAUTH)
+client_secret*.json
+GoogleClient.g.cs

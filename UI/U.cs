@@ -145,7 +145,7 @@ public static class U
         try
         {
             BitmapSource result;
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var fs = Vault.OpenRead(path))
             {
                 var dec = BitmapDecoder.Create(fs, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
                 var fr = dec.Frames[0];
@@ -193,7 +193,7 @@ public static class U
     {
         try
         {
-            using var fs = File.OpenRead(path);
+            using var fs = Vault.OpenRead(path);
             var dec = BitmapDecoder.Create(fs, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
             var fr = dec.Frames[0];
             int orient = 1;
