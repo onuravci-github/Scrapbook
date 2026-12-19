@@ -300,6 +300,7 @@ public sealed partial class MainWindow : Window, IBoardHost
         redoBtn = U.IconBtn("redo", Loc.T("top.redo"), () => { Board.Redo(); UpdateTop(); });
         var paperBtn = U.IconBtn("palette", Loc.T("top.look"), () => { });
         paperBtn.Click += (s, e) => PaperPopup(paperBtn);
+        topRight.Children.Add(BuildDrivePill());   // Google Drive status, left of the Look button
         topRight.Children.Add(paperBtn);
         topRight.Children.Add(U.Sep());
         topRight.Children.Add(undoBtn);

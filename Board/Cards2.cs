@@ -18,6 +18,9 @@ public sealed class ListCard : CardView
     Button add;
 
     public ListCard(BoardView b, Item it) : base(b, it) { }
+    public const double DefaultSize = 14.5;
+    /// <summary>Text size of the items (It.FontSize, 0 = default); the title follows proportionally.</summary>
+    double SizeK => It.FontSize > 0 ? It.FontSize / DefaultSize : 1;
     public override bool FixedHeight => false;
     public override bool CanEdit => true;
     public override double MinW => 160;
@@ -87,7 +90,7 @@ public sealed class ListCard : CardView
         if (It.Color == "dark") progBar.Background = Pal.Br("#33FFFFFF");
         progFill.Background = Pal.Br(sw.Accent);
         title.FontFamily = It.Font == "hand" ? U.Hand : U.Body;
-        title.FontSize = 16 * (It.Font == "hand" ? U.HandK : U.BodyK);
+        title.FontSize = 16 * SizeK * (It.Font == "hand" ? U.HandK : U.BodyK);
         titleHint.FontFamily = title.FontFamily; titleHint.FontSize = title.FontSize; titleHint.Foreground = title.Foreground;
         if (!Editing) { title.Text = It.Title ?? ""; RebuildRows(); }
         UpdateProgress();
@@ -138,7 +141,7 @@ public sealed class ListCard : CardView
         DockPanel.SetDock(cb, Dock.Left);
         dp.Children.Add(cb);
         var tb = new TextBox { Style = U.S("Bare"), Text = e.T, FontSize = 14.5, IsReadOnly = !Editing, IsHitTestVisible = Editing, AcceptsReturn = false, CaretBrush = Pal.Br(sw.Ink), FontFamily = It.Font == "hand" ? U.Hand : U.Body };
-        tb.FontSize = It.Font == "hand" ? 17 * U.HandK : 14.5 * U.BodyK;
+        tb.FontSize = (It.Font == "hand" ? 17 * U.HandK : 14.5 * U.BodyK) * SizeK;
         tb.TextChanged += (s, a) => { e.T = tb.Text; if (Editing) B.CardLayoutChanged(this); };
         tb.PreviewKeyDown += (s, a) => RowKey(dp, tb, a);
         tb.LostKeyboardFocus += (s, a) =>

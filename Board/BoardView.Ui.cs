@@ -79,6 +79,28 @@ public sealed partial class BoardView
         return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { smaller, box, bigger } };
     }
 
+    /// <summary>Text size of a whole card (note, list, heading): smaller / size box / larger, stored in It.FontSize.</summary>
+    FrameworkElement CardSizeStepper(CardView v, double def, double min = 8, double max = 72, double step = 2)
+    {
+        double Cur() => v.It.FontSize > 0 ? v.It.FontSize : def;
+        var box = new TextBox { Width = 38, Height = 24, FontSize = 12.5, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0), Style = U.S("Field"), Padding = new Thickness(0) };
+        void Show() => box.Text = Math.Round(Cur()).ToString();
+        void Set(double s)
+        {
+            s = Math.Clamp(Math.Round(s), min, max);
+            if (Math.Abs(s - Cur()) < 0.01) { Show(); return; }
+            v.It.FontSize = s; v.It.Modified = DateTime.Now;
+            v.Refresh(); v.UpdateLayout(); CardLayoutChanged(v); Commit();
+            Show();
+        }
+        box.KeyDown += (s, e) => { if (e.Key == Key.Enter) { e.Handled = true; if (double.TryParse(box.Text, out var x)) Set(x); else Show(); Keyboard.Focus(this); } else if (e.Key == Key.Escape) { e.Handled = true; Show(); Keyboard.Focus(this); } };
+        box.LostKeyboardFocus += (s, e) => Show();
+        Show();
+        var smaller = U.IconBtn("textsmaller", Loc.T("bar.smaller"), () => Set(Cur() - step), 17);
+        var bigger = U.IconBtn("textbigger", Loc.T("bar.bigger"), () => Set(Cur() + step), 17);
+        return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { smaller, box, bigger } };
+    }
+
     /// <summary>Shows/hides the mini map (also used at start-up to apply the saved setting).</summary>
     public void SetMap(bool on)
     {
@@ -210,6 +232,7 @@ public sealed partial class BoardView
                 Add(FontSizeStepper(nc));
                 Add(U.Sep());
             }
+            if (!nc.Editing) Add(CardSizeStepper(nc, nc.It.Font == "hand" ? 18 : 15));
             Add(U.IconToggle("pen", Loc.T("bar.handwriting"), nc.It.Font == "hand", on => { nc.It.Font = on ? "hand" : null; nc.Refresh(); Commit(); }, 17));
         }
         if (one is HeadingCard)
@@ -218,6 +241,7 @@ public sealed partial class BoardView
             sb.Click += (s, e) => StylePopup(sb, HeadingCard.Styles);
             Add(sb);
             Add(U.IconToggle("type", Loc.T("bar.plainFont"), one.It.Font == "ui", on => { one.It.Font = on ? "ui" : null; one.Refresh(); Commit(); }, 17));
+            Add(CardSizeStepper(one, 34, 12, 220, 4));
         }
         if (one is ImageCard)
         {
@@ -232,6 +256,7 @@ public sealed partial class BoardView
             Add(U.IconToggle("eye", Loc.T("bar.hideDone"), lc.It.HideDone, on => { lc.It.HideDone = on; lc.Refresh(); Commit(); }, 17));
             if (lc.It.Entries.Any(e => e.D)) Add(B("check", Loc.T("bar.clearDone"), () => { lc.ClearDone(); Commit(); BuildBar(); }));
             Add(U.IconToggle("pen", Loc.T("bar.handwriting"), lc.It.Font == "hand", on => { lc.It.Font = on ? "hand" : null; lc.Refresh(); Commit(); }, 17));
+            Add(CardSizeStepper(lc, ListCard.DefaultSize));
         }
         if (one is LinkCard lk)
         {

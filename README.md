@@ -42,7 +42,7 @@ Measured memory use (working set, Windows 10, sample notebook):
 
 ## Installation
 
-1. Download `Scrapbook-0.0.4-Setup.exe` from the Releases page and run it. No administrator rights are needed; it installs to `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` and adds a Start menu shortcut (and a desktop shortcut, unless you untick it).
+1. Download `Scrapbook-0.0.5-Setup.exe` from the Releases page and run it. No administrator rights are needed; it installs to `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` and adds a Start menu shortcut (and a desktop shortcut, unless you untick it).
 2. The installer is not code-signed, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info → Run anyway**.
 3. Uninstall from *Settings → Apps*. Your notebook is never deleted; settings and cache are removed only if you tick *Also delete my settings and data*.
 
@@ -79,8 +79,9 @@ Settings → *Encryption and backup*.
   interrupted, nothing is lost and it continues the next time.
 - **Backups** are single `.scrapbook-backup` files, **always encrypted** (with the notebook password, or with a separate
   backup password when the notebook itself is not encrypted). Photos are scaled down to 2560 px; videos are left out
-  unless you include them. Destinations: a folder of your choice and/or **Google Drive**. Automatic: when closing or
-  once a day; the last 10 are kept. *Restore* saves a copy of the current notebook first.
+  unless you include them. Destinations: a folder of your choice and/or **Google Drive**. Automatic ("Regular", on by
+  default): on open, on close and every 10 minutes (or 30 min / 1 hour), only when something changed. Kept: the last
+  10, one per day for 14 days and one per week for 8 weeks. *Restore* saves a copy of the current notebook first.
 - **Google Drive:** you sign in with Google in your browser. Scrapbook asks only for the `drive.file` permission, so it
   can see only the files it created itself (its "Creaps Scrapbook" folder), nothing else in your Drive. The sign-in is
   kept protected by Windows; *Disconnect* revokes it. Your backups are encrypted before they leave your PC.
@@ -91,7 +92,7 @@ Settings → *Encryption and backup*.
 Requirements: .NET 10 SDK; for the installer, `creaps-pack.exe` from the [Creaps Installer](https://github.com/onuravci-github/CreapsInstaller) (`..\CreapsInstaller\Dist\creaps-pack.exe`, or set `CREAPS_PACK`).
 
 - `Build.cmd` — double-click to build. Output: `App\Scrapbook.exe`, log: `build.log`. Works even while the app is running.
-- `Package.cmd` — builds a release and creates `Dist\Scrapbook-0.0.4-Setup.exe` and its `.sha256` (log: `package.log`). The installer settings are in `Installer\manifest.json`.
+- `Package.cmd` — builds a release and creates `Dist\Scrapbook-0.0.5-Setup.exe` and its `.sha256` (log: `package.log`). The installer settings are in `Installer\manifest.json`.
 
 Or from a terminal: `dotnet publish Scrapbook.csproj -c Release -o App`.
 
@@ -159,7 +160,7 @@ günlük tut, hatırlatıcılar tepsiden çalsın. Her şey senin bilgisayarınd
 
 ## Kurulum
 
-1. Releases sayfasından `Scrapbook-0.0.4-Setup.exe` dosyasını indirip çalıştır. Yönetici izni gerekmez; `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` klasörüne kurulur, Başlat menüsüne (işareti kaldırmazsan masaüstüne de) kısayol ekler.
+1. Releases sayfasından `Scrapbook-0.0.5-Setup.exe` dosyasını indirip çalıştır. Yönetici izni gerekmez; `%LOCALAPPDATA%\Programs\Creaps\Scrapbook` klasörüne kurulur, Başlat menüsüne (işareti kaldırmazsan masaüstüne de) kısayol ekler.
 2. Kurulum dosyası imzasız olduğu için Windows SmartScreen *"Windows bilgisayarınızı korudu"* diyebilir. **Ek bilgi → Yine de çalıştır**'a tıkla.
 3. Kaldırma: *Ayarlar → Uygulamalar*. Defterin asla silinmez; ayarlar ve önbellek yalnız *Ayarlarımı ve verilerimi de sil* kutusunu işaretlersen silinir.
 
@@ -196,7 +197,9 @@ Ayarlar → *Şifreleme ve yedek*.
   açılışta devam eder.
 - **Yedekler** tek bir `.scrapbook-backup` dosyasıdır ve **her zaman şifrelidir** (defter parolasıyla; defter şifreli
   değilse ayrı bir yedek parolasıyla). Fotoğraflar 2560 piksele küçültülür; videolar istersen eklenir. Hedef: seçtiğin
-  bir klasör ve/veya **Google Drive**. Otomatik: kapatırken ya da günde bir; son 10 yedek tutulur. *Geri yükle* önce
+  bir klasör ve/veya **Google Drive**. Otomatik ("Düzenli", varsayılan açık):
+  bir şey değiştiyse açılışta, kapanışta ve her 10 dakikada (ya da 30 dk / 1 saat). Saklanan: son 10, son 14 gün için
+  günde bir, son 8 hafta için haftada bir. *Geri yükle* önce
   şu anki defterin bir kopyasını alır.
 - **Google Drive:** tarayıcında Google ile giriş yaparsın. Scrapbook yalnız `drive.file` izni ister; yani yalnız kendi
   oluşturduğu dosyaları ("Creaps Scrapbook" klasörü) görebilir, Drive'ındaki başka hiçbir şeyi göremez. Giriş Windows
@@ -208,7 +211,7 @@ Ayarlar → *Şifreleme ve yedek*.
 Gerekenler: .NET 10 SDK; kurulum dosyası için [Creaps Installer](https://github.com/onuravci-github/CreapsInstaller) içindeki `creaps-pack.exe` (`..\CreapsInstaller\Dist\creaps-pack.exe` ya da `CREAPS_PACK` ortam değişkeni).
 
 - `Build.cmd`: çift tıkla, derlesin. Çıktı `App\Scrapbook.exe`, log `build.log`. Uygulama açıkken de çalışır.
-- `Package.cmd`: Release derler, `Dist\Scrapbook-0.0.4-Setup.exe` ve `.sha256` dosyasını üretir (log `package.log`). Kurulum ayarları `Installer\manifest.json` içinde.
+- `Package.cmd`: Release derler, `Dist\Scrapbook-0.0.5-Setup.exe` ve `.sha256` dosyasını üretir (log `package.log`). Kurulum ayarları `Installer\manifest.json` içinde.
 
 Ekran metinleri `Localization\Strings.en.txt` ve `Strings.tr.txt` dosyalarında.
 

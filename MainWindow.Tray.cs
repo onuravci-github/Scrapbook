@@ -79,8 +79,8 @@ public sealed partial class MainWindow
         if (WindowState == WindowState.Normal) { Cfg.X = Left; Cfg.Y = Top; Cfg.W = Width; Cfg.H = Height; }
         Cfg.Save();
         Hide();
-        // "back up when closing": in the background (at most every 30 minutes)
-        if (BackupDue(daily: false) && (DateTime.UtcNow - Cfg.LastBackupUtc).TotalMinutes >= 30) _ = BackUpAsync(manual: false);
+        // regular backups: also when going to the tray (only if something changed)
+        if (BackupDue(BackupPolicy.Trigger.Close)) _ = BackUpAsync(manual: false);
         Dispatcher.BeginInvoke(async () => { await Task.Delay(1500); if (!IsVisible) Native.TrimMemory(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (!Cfg.TrayHintShown)
         {

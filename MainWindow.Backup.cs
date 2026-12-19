@@ -14,23 +14,36 @@ public sealed partial class MainWindow
     void InitBackups()
     {
         if (TestMode.Active) return;
-        backupTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+        // "Regular": a few seconds after opening, then checked every minute against the chosen interval
+        backupTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        bool first = true;
         backupTimer.Tick += (s, e) =>
         {
-            backupTimer.Interval = TimeSpan.FromHours(1);
-            if (BackupDue(daily: true)) _ = BackUpAsync(manual: false);
+            backupTimer.Interval = TimeSpan.FromMinutes(1);
+            var trigger = first ? BackupPolicy.Trigger.Start : BackupPolicy.Trigger.Timer;
+            first = false;
+            if (BackupDue(trigger)) _ = BackUpAsync(manual: false);
         };
         backupTimer.Start();
     }
 
     bool BackupConfigured => Cfg.BackupToFolder && !string.IsNullOrEmpty(Cfg.BackupFolder) || Cfg.BackupToDrive && GoogleDrive.Available && GoogleDrive.Connected;
 
-    bool BackupDue(bool daily)
+    /// <summary>Regular mode: due on start, on close and every interval, only when the notebook changed since the last backup.</summary>
+    bool BackupDue(BackupPolicy.Trigger trigger)
     {
-        if (!BackupConfigured || !Backup.CanBackUp) return false;
-        if (Cfg.BackupPending) return true;   // an earlier automatic try could not finish
-        if (daily) return Cfg.BackupAuto == "daily" && (DateTime.UtcNow - Cfg.LastBackupUtc).TotalHours >= 24;
-        return Cfg.BackupAuto == "close";
+        if (backupBusy || Book == null || !BackupConfigured || !Backup.CanBackUp) return false;
+        string hash;
+        try { hash = BackupPolicy.Hash(Store.Serialize(Book)); } catch { return false; }
+        return BackupPolicy.Due(Cfg.BackupAuto, trigger, DateTime.UtcNow, Cfg.LastBackupUtc, Cfg.BackupIntervalMinutes, Cfg.LastBackupHash, hash);
+    }
+
+    /// <summary>Time a backup file was made (from its name "Scrapbook yyyy-MM-dd HH-mm-ss"), else the file time.</summary>
+    static DateTime BackupTime(string file)
+    {
+        var n = Path.GetFileName(file);
+        if (n.Length >= 29 && DateTime.TryParseExact(n.Substring(10, 19), "yyyy-MM-dd HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t)) return t;
+        return File.GetLastWriteTime(file);
     }
 
     /// <summary>Makes one backup and sends it to the chosen places. Automatic runs stay quiet when offline (retried later).</summary>
@@ -48,13 +61,15 @@ public sealed partial class MainWindow
             return false;
         }
         backupBusy = true;
+        UpdateDrivePill();
         if (manual) Toast(Loc.T("backup.running"));
-        string tmp = null;
+        string tmp = null, lastHash = null;
         bool ok = true, offline = false;
         try
         {
             SaveNow(true);
             var json = Store.Serialize(Book);
+            lastHash = BackupPolicy.Hash(json);
             var name = Backup.NewName(DateTime.Now);
             var dir = Path.Combine(AppPaths.Temp, "backup");
             Directory.CreateDirectory(dir);
@@ -70,8 +85,13 @@ public sealed partial class MainWindow
                     {
                         Directory.CreateDirectory(folder);
                         File.Copy(tmp, Path.Combine(folder, name), true);
-                        foreach (var old in Directory.GetFiles(folder, "Scrapbook *" + Backup.Extension).OrderByDescending(f => File.GetCreationTimeUtc(f)).Skip(KeepBackups))
-                            File.Delete(old);
+                        // retention: never fails the backup
+                        try
+                        {
+                            foreach (var old in BackupPolicy.ToDelete(Directory.GetFiles(folder, "Scrapbook *" + Backup.Extension), BackupTime, DateTime.Now))
+                                try { File.Delete(old); } catch (Exception de) { Store.Log("backup retention: " + de.Message); }
+                        }
+                        catch (Exception re) { Store.Log("backup retention: " + re.Message); }
                     });
                 }
                 catch (Exception e) { ok = false; Store.Log("backup to folder: " + e.Message); if (manual) Toast(Loc.F("backup.folderFailed", e.Message)); }
@@ -81,7 +101,13 @@ public sealed partial class MainWindow
                 try
                 {
                     await GoogleDrive.UploadAsync(tmp, name, null, CancellationToken.None);
-                    await GoogleDrive.PruneAsync(KeepBackups);
+                    try
+                    {
+                        var all = await GoogleDrive.ListBackupsAsync(CancellationToken.None);
+                        foreach (var old in BackupPolicy.ToDelete(all, f => f.Created.ToLocalTime(), DateTime.Now))
+                            try { await GoogleDrive.DeleteAsync(old.Id); } catch (Exception de) { Store.Log("Drive retention: " + de.Message); }
+                    }
+                    catch (Exception re) { Store.Log("Drive retention: " + re.Message); }   // never fails the backup
                 }
                 catch (GoogleDriveException e)
                 {
@@ -98,10 +124,11 @@ public sealed partial class MainWindow
             backupBusy = false;
             if (tmp != null) try { File.Delete(tmp); } catch { }
         }
-        if (ok) { Cfg.LastBackupUtc = DateTime.UtcNow; Cfg.BackupPending = false; if (manual) Toast(Loc.T("backup.done")); }
+        if (ok) { Cfg.LastBackupUtc = DateTime.UtcNow; Cfg.LastBackupHash = lastHash; Cfg.BackupPending = false; if (manual) Toast(Loc.T("backup.done")); }
         else if (!manual) Cfg.BackupPending = true;   // e.g. no internet: silently again later
         Cfg.Save();
         LastBackupResult = ok ? "ok" : offline ? "offline" : "failed";
+        UpdateDrivePill();
         return ok;
     }
 
@@ -119,7 +146,7 @@ public sealed partial class MainWindow
     /// <summary>On close: an automatic backup "when closing" runs before the app quits (in the background when going to the tray).</summary>
     bool BackupBeforeQuit()
     {
-        if (backupDoneOnClose || backupBusy || !BackupDue(daily: false)) return false;
+        if (backupDoneOnClose || backupBusy || !BackupDue(BackupPolicy.Trigger.Close)) return false;
         backupDoneOnClose = true;
         Dispatcher.BeginInvoke(async () =>
         {

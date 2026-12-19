@@ -806,6 +806,13 @@ public static class GoogleDrive
     /// <summary>Backups (*.scrapbook-backup) in the app's Drive folder, newest first. Empty when the folder does not exist yet.</summary>
     public static Task<List<DriveFile>> ListBackupsAsync(CancellationToken ct) => Guard("list", () => ListCoreAsync(ct), ct);
 
+    /// <summary>The signed-in account's e-mail (Drive "about", allowed with the drive.file scope), shown in the app only.</summary>
+    public static Task<string> GetAccountEmailAsync(CancellationToken ct) => Guard("about", async () =>
+    {
+        var j = await GetJsonAsync("about", $"{Api}/drive/v3/about?fields={Esc("user(emailAddress)")}", ct).ConfigureAwait(false);
+        return j.TryGetProperty("user", out var u) && u.TryGetProperty("emailAddress", out var e) ? e.GetString() : null;
+    }, ct);
+
     static async Task<List<DriveFile>> ListCoreAsync(CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)

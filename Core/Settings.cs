@@ -39,9 +39,15 @@ public sealed class Settings
     public bool BackupToFolder { get; set; }
     public string BackupFolder { get; set; }
     public bool BackupToDrive { get; set; }
+    /// <summary>The connected Google account (shown in the app only).</summary>
+    public string DriveEmail { get; set; }
     public bool BackupVideos { get; set; }
-    /// <summary>"off" | "close" | "daily"</summary>
-    public string BackupAuto { get; set; } = "daily";
+    /// <summary>"off" | "regular" (0.0.4's "daily"/"close" become "regular")</summary>
+    public string BackupAuto { get; set; } = BackupPolicy.Regular;
+    /// <summary>Regular backups: minutes between checks (10, 30 or 60).</summary>
+    public int BackupIntervalMinutes { get; set; } = 10;
+    /// <summary>Fingerprint of the notebook at the last successful backup (no new backup without a change).</summary>
+    public string LastBackupHash { get; set; }
     public DateTime LastBackupUtc { get; set; } = DateTime.MinValue;
     /// <summary>The last automatic backup could not finish (offline): try again later.</summary>
     public bool BackupPending { get; set; }
@@ -73,6 +79,9 @@ public sealed class Settings
     Settings Upgrade()
     {
         if (!MapDefault003) { ShowMap = true; MapDefault003 = true; }
+        if (BackupAuto is "daily" or "close") { BackupAuto = BackupPolicy.Regular; BackupIntervalMinutes = 10; }
+        if (BackupAuto != BackupPolicy.Off) BackupAuto = BackupPolicy.Regular;
+        if (!BackupPolicy.Intervals.Contains(BackupIntervalMinutes)) BackupIntervalMinutes = 10;
         Theme = LegacyNames.Theme(Theme);
         NewPageBg = LegacyNames.Backdrop(NewPageBg);
         return this;

@@ -58,6 +58,8 @@ public sealed class SecurityWindow : Window
         top.Children.Add(Dlg.Title(Loc.T("sec.windowTitle")));
         sp.Children.Add(top);
 
+        if (GoogleDrive.Available) DriveCard();
+
         // ---- notebook encryption
         Head(Loc.T("sec.encryption"), Vault.Enabled ? Loc.T("sec.statusOn") : Loc.T("sec.statusOff"), 10);
         if (Vault.Enabled)
@@ -90,36 +92,35 @@ public sealed class SecurityWindow : Window
             sp.Children.Add(path);
             Row(Btn(Loc.T("backup.chooseFolder"), "folder", ChooseFolder));
         }
-        // destination: Google Drive
-        if (GoogleDrive.Available)
-        {
-            Switch(Loc.T("backup.toDrive"), Cfg.BackupToDrive, on => Cfg.BackupToDrive = on);
-            if (Cfg.BackupToDrive)
-            {
-                var st = Dlg.Text(GoogleDrive.Connected ? Loc.T("drive.connected") : Loc.T("drive.notConnectedYet")); st.FontSize = 12; sp.Children.Add(st);
-                if (GoogleDrive.Connected) Row(Btn(Loc.T("drive.disconnect"), "close", Disconnect));
-                else Row(Btn(Loc.T("drive.connect"), "external", Connect, true));
-            }
-        }
-        else { var nd = Dlg.Text(Loc.T("drive.unavailable")); nd.FontSize = 11.5; sp.Children.Add(nd); }
+        if (!GoogleDrive.Available) { var nd = Dlg.Text(Loc.T("drive.unavailable")); nd.FontSize = 11.5; sp.Children.Add(nd); }
         Switch(Loc.T("backup.videos"), Cfg.BackupVideos, on => Cfg.BackupVideos = on);
 
-        // automatic
+        // automatic: Off / Regular (+ interval)
         var autoRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         autoRow.Children.Add(new TextBlock { Text = Loc.T("backup.auto"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-        foreach (var (id, label) in new[] { ("off", Loc.T("backup.autoOff")), ("close", Loc.T("backup.autoClose")), ("daily", Loc.T("backup.autoDaily")) })
+        System.Windows.Controls.Primitives.ToggleButton Seg(string label, bool on, Action pick)
         {
-            var k = id;
-            var tb = new System.Windows.Controls.Primitives.ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Content = new TextBlock { Text = label, Margin = new Thickness(12, 0, 12, 0) }, IsChecked = Cfg.BackupAuto == id, Margin = new Thickness(0, 0, 6, 0), Focusable = false };
-            tb.Click += (s, e) => { Cfg.BackupAuto = k; Cfg.Save(); Build(); };
-            autoRow.Children.Add(tb);
+            var tb = new System.Windows.Controls.Primitives.ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Content = new TextBlock { Text = label, Margin = new Thickness(12, 0, 12, 0) }, IsChecked = on, Margin = new Thickness(0, 0, 6, 0), Focusable = false };
+            tb.Click += (s, e) => { pick(); Cfg.Save(); Build(); };
+            return tb;
         }
+        bool regular = Cfg.BackupAuto == BackupPolicy.Regular;
+        autoRow.Children.Add(Seg(Loc.T("backup.autoOff"), !regular, () => Cfg.BackupAuto = BackupPolicy.Off));
+        autoRow.Children.Add(Seg(Loc.T("backup.autoRegular"), regular, () => Cfg.BackupAuto = BackupPolicy.Regular));
         sp.Children.Add(autoRow);
-        var last = Dlg.Text(Cfg.LastBackupUtc == DateTime.MinValue ? Loc.T("backup.never") : Loc.F("backup.last", Cfg.LastBackupUtc.ToLocalTime().ToString("g", Loc.Culture)) + (Cfg.BackupPending ? "  ·  " + Loc.T("backup.pending") : ""));
+        if (regular)
+        {
+            var iv = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            iv.Children.Add(new TextBlock { Text = Loc.T("backup.every"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+            foreach (var m in BackupPolicy.Intervals) { var mm = m; iv.Children.Add(Seg(IntervalText(m), Cfg.BackupIntervalMinutes == m, () => Cfg.BackupIntervalMinutes = mm)); }
+            sp.Children.Add(iv);
+            var how = Dlg.Text(Loc.F("backup.regularHint", IntervalText(Cfg.BackupIntervalMinutes))); how.FontSize = 12; sp.Children.Add(how);
+        }
+        var last = Dlg.Text(BackupPolicy.LastText(Cfg.LastBackupUtc, DateTime.Now) + (Cfg.BackupPending ? "  ·  " + Loc.T("backup.pending") : ""));
         last.FontSize = 12; sp.Children.Add(last);
         Row(Btn(Loc.T("backup.now"), "export", () => _ = main.BackUpAsync(manual: true), true),
             Btn(Loc.T("backup.restoreFile"), "restore", () => { Close(); main.RestoreFromFile(); }));
-        if (GoogleDrive.Available && GoogleDrive.Connected) Row(Btn(Loc.T("backup.restoreDrive"), "restore", () => { Close(); main.RestoreFromDrive(); }));
+        if (GoogleDrive.Available && main.DriveConnected) Row(Btn(Loc.T("backup.restoreDrive"), "restore", () => { Close(); main.RestoreFromDrive(); }));
         Line();
 
         // privacy
@@ -130,6 +131,50 @@ public sealed class SecurityWindow : Window
         p.Inlines.Add(link);
         sp.Children.Add(p);
     }
+
+    /// <summary>The big Google Drive section at the top: connect, or account + last backup + back up now + disconnect.</summary>
+    void DriveCard()
+    {
+        bool on = main.DriveConnected;
+        var card = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 14, 0, 4), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "C.Field");
+        card.SetResourceReference(Border.BorderBrushProperty, on ? "C.Accent" : "C.FieldLine");
+        var inner = new StackPanel();
+        var head = new DockPanel();
+        var badge = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(23), Margin = new Thickness(0, 0, 14, 0), Child = Icons.Get("cloud", 24, 2, Brushes.White) };
+        badge.SetResourceReference(Border.BackgroundProperty, "C.Accent");
+        DockPanel.SetDock(badge, Dock.Left); head.Children.Add(badge);
+        var ht = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        ht.Children.Add(U.T("Google Drive", 17, "Ink", FontWeights.SemiBold));
+        var status = U.T(on ? (main.DriveEmail ?? Loc.T("drive.connectedShort")) : Loc.T("drive.notConnectedYet"), 12.5, "Sub");
+        if (on) { var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = Pal.Br("#3FB950"), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; ht.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, status } }); }
+        else ht.Children.Add(status);
+        head.Children.Add(ht);
+        inner.Children.Add(head);
+        if (!on)
+        {
+            var why = Dlg.Text(Loc.T("drive.pitch"), 12); inner.Children.Add(why);
+            var connect = U.TextBtn(Loc.T("drive.connectBig"), "external", Connect, true);
+            connect.HorizontalAlignment = HorizontalAlignment.Stretch; connect.Height = 42; connect.FontSize = 14; connect.Margin = new Thickness(0, 14, 0, 0);
+            inner.Children.Add(connect);
+        }
+        else
+        {
+            var last = Dlg.Text(BackupPolicy.LastText(Cfg.LastBackupUtc, DateTime.Now) + (Cfg.BackupPending ? "  ·  " + Loc.T("backup.pending") : ""), 12); inner.Children.Add(last);
+            var row = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var dis = new Button { Style = U.S("FlatBtn"), Content = Loc.T("drive.disconnect"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            dis.Click += (s, e) => Disconnect();
+            DockPanel.SetDock(dis, Dock.Right); row.Children.Add(dis);
+            var now = U.TextBtn(Loc.T("backup.now"), "export", async () => { await main.BackUpAsync(manual: true); if (IsLoaded) Build(); }, true);
+            now.HorizontalAlignment = HorizontalAlignment.Left;
+            row.Children.Add(now);
+            inner.Children.Add(row);
+        }
+        card.Child = inner;
+        sp.Children.Add(card);
+    }
+
+    static string IntervalText(int minutes) => minutes >= 60 ? Loc.T("backup.hour1") : Loc.F("backup.minutes", minutes);
 
     void ChooseFolder()
     {
@@ -144,7 +189,10 @@ public sealed class SecurityWindow : Window
         try
         {
             await GoogleDrive.ConnectAsync(CancellationToken.None);
-            Cfg.BackupToDrive = true; Cfg.Save();
+            Cfg.BackupToDrive = true;
+            try { Cfg.DriveEmail = await GoogleDrive.GetAccountEmailAsync(CancellationToken.None); } catch { Cfg.DriveEmail = null; }
+            Cfg.Save();
+            main.UpdateDrivePill();
             main.Toast(Loc.T("drive.connectedToast"));
         }
         catch (GoogleDriveException e) { Store.Log("Drive connect: " + e.Kind); main.Toast(e.Kind switch { DriveErrorKind.Denied => Loc.T("drive.denied"), DriveErrorKind.Cancelled => Loc.T("drive.cancelled"), DriveErrorKind.Offline => Loc.T("drive.offline"), _ => Loc.T("drive.failed") }); }
@@ -155,7 +203,8 @@ public sealed class SecurityWindow : Window
     {
         if (!main.Confirm(Loc.T("drive.disconnectTitle"), Loc.T("drive.disconnectText"))) return;
         await GoogleDrive.DisconnectAsync();
-        Cfg.BackupToDrive = false; Cfg.Save();
+        Cfg.BackupToDrive = false; Cfg.DriveEmail = null; Cfg.Save();
+        main.UpdateDrivePill();
         main.Toast(Loc.T("drive.disconnected"));
         if (IsLoaded) Build();
     }
