@@ -583,7 +583,7 @@ public sealed partial class MainWindow
     static string KindIcon(Kind k) => k switch
     {
         Kind.Note => "sticky", Kind.List => "list", Kind.Image => "image", Kind.Audio => "mic", Kind.Link => "link", Kind.File => "file",
-        Kind.Video => "video", Kind.Heading => "heading", Kind.Frame => "frame", Kind.Ink => "pen", _ => "note"
+        Kind.Video => "video", Kind.Heading => "heading", Kind.Frame => "frame", Kind.Ink => "pen", Kind.Shape => "shapes", Kind.Sticker => "sticker", _ => "note"
     };
 
     FrameworkElement ResultRow(Page p, Item it, string[] terms)

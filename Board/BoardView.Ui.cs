@@ -157,6 +157,15 @@ public sealed partial class BoardView
         dockPanel.Children.Add(A("link", Loc.T("kind.link"), Kind.Link));
         dockPanel.Children.Add(A("file", Loc.T("kind.file"), Kind.File));
         dockPanel.Children.Add(A("frame", Loc.T("kind.frame"), Kind.Frame));
+        Button P(string icon, string tip, Func<Button, System.Windows.Controls.Primitives.Popup> open)
+        {
+            Button b = null;
+            b = U.IconBtn(icon, tip, () => { HideGhost(); open(b); }, 19);
+            b.Width = b.Height = 38;
+            return b;
+        }
+        dockPanel.Children.Add(P("shapes", Loc.T("dock.shape"), b => ShapePicker(b, PlacementMode.Right)));
+        dockPanel.Children.Add(P("sticker", Loc.T("dock.sticker"), b => StickerPicker(b, PlacementMode.Right)));
         dockPanel.Children.Add(HSep());
         dockPanel.Children.Add(T("pen", Loc.T("ink.pen"), Tool.Pen));
         dockPanel.Children.Add(T("marker", Loc.T("ink.marker"), Tool.Marker));
@@ -204,7 +213,9 @@ public sealed partial class BoardView
         Button B(string icon, string tip, Action a) => U.IconBtn(icon, tip, a, 17);
 
         // color
-        bool colorable = Sel.All(v => v.It.Kind is not (Kind.Image or Kind.Video));
+        var shapes = Sel.OfType<ShapeCard>().ToList();
+        bool colorable = Sel.All(v => v.It.Kind is not (Kind.Image or Kind.Video or Kind.Sticker)) && shapes.Count < Sel.Count;
+        if (shapes.Count == Sel.Count) ShapeBar(Add, shapes);
         if (colorable)
         {
             var cur = Sel[0].It.Color;
@@ -264,6 +275,16 @@ public sealed partial class BoardView
             Add(B("eye", Loc.T("bar.preview"), lk.Open));
             Add(B("external", Loc.T("ctx.openInBrowser"), () => OpenUrl(lk.It.Url)));
             Add(B("refresh", Loc.T("bar.refreshPreview"), () => _ = FetchLink(lk)));
+        }
+        if (one is StickerCard sc)
+        {
+            var chg = B("sticker", Loc.T("sticker.change"), () => { });
+            chg.Click += (s, e) => StickerPicker(chg, PlacementMode.Bottom, null, (style, emoji) =>
+            {
+                sc.It.Style = style; sc.It.Text = style == Stickers.EmojiStyle ? emoji : null; sc.It.Modified = DateTime.Now;
+                sc.Refresh(); Commit(); BuildBar();
+            });
+            Add(chg);
         }
         if (one is FileCard fc0) Add(B("pen", Loc.T("bar.rename"), () => BeginEdit(fc0)));
         if (one is FileCard or VideoCard)
@@ -510,7 +531,7 @@ public sealed class Minimap : FrameworkElement
         foreach (var v in b.Cards)
         {
             var r = v.Bounds();
-            var col = v.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : v.It.Kind == Kind.Frame ? new SolidColorBrush(Color.FromArgb(60, U.Col(Pal.Get(v.It.Color).Accent).R, U.Col(Pal.Get(v.It.Color).Accent).G, U.Col(Pal.Get(v.It.Color).Accent).B)) : Pal.Fill(v.It.Color);
+            var col = v.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : v.It.Kind == Kind.Shape ? new SolidColorBrush(Shapes.ColorOf(v.It)) : v.It.Kind == Kind.Sticker ? Pal.Br("#F2E6CF") : v.It.Kind == Kind.Frame ? new SolidColorBrush(Color.FromArgb(60, U.Col(Pal.Get(v.It.Color).Accent).R, U.Col(Pal.Get(v.It.Color).Accent).G, U.Col(Pal.Get(v.It.Color).Accent).B)) : Pal.Fill(v.It.Color);
             dc.DrawRoundedRectangle(col, null, new Rect(r.X * k + ox, r.Y * k + oy, Math.Max(2, r.Width * k), Math.Max(2, r.Height * k)), 1.5, 1.5);
         }
         var acc = (Brush)Application.Current.Resources["C.Accent"];

@@ -24,6 +24,8 @@ public sealed partial class BoardView
             case Kind.Image: it.W = 260; it.H = 300; it.Color = "paper"; it.Style = "polaroid"; break;
             case Kind.Video: it.W = 400; it.H = 225; it.Color = "dark"; break;
             case Kind.Ink: it.Strokes = new(); break;
+            case Kind.Shape: it.W = 200; it.H = 130; it.Color = ShapeColor; it.Style = "rect"; break;
+            case Kind.Sticker: it.W = 116; it.H = 116; it.Style = "star"; break;
         }
         if (centered) { it.X -= it.W / 2; it.Y -= it.H / 2; }
         // avoid stacking exactly on top of another card
@@ -55,6 +57,8 @@ public sealed partial class BoardView
             case Kind.File: PickFiles(c, null); return;
             case Kind.Audio: StartRecording(c); return;
             case Kind.Link: AskLink(c); return;
+            case Kind.Shape: AddShape("rect", fromDock ? null : c); return;
+            case Kind.Sticker: AddSticker("star", null, fromDock ? null : c); return;
         }
         var it = NewItem(k, c);
         if (fromDock) FreeSpot(it);
@@ -801,6 +805,19 @@ public sealed partial class BoardView
             Add(Loc.T("ctx.link"), "link", Kind.Link, null);
             Add(Loc.T("ctx.file"), "file", Kind.File, null);
             Add(Loc.T("kind.frame"), "frame", Kind.Frame, null);
+            // shapes: a submenu, one row per shape (added where the menu was opened)
+            var shm = new MenuItem { Header = Loc.T("ctx.shape"), Icon = Icons.Get("shapes", 16) };
+            foreach (var id in Shapes.All)
+            {
+                var sid = id;
+                var mi = new MenuItem { Header = Shapes.Name(id), Icon = Shapes.Preview(id, false, 16, null, 1.6) };
+                if (((Grid)mi.Icon).Children[0] is System.Windows.Shapes.Path ip)
+                    ip.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(MenuItem), 1) });
+                mi.Click += (s, e) => { HideGhost(); AddShape(sid, w); };
+                shm.Items.Add(mi);
+            }
+            cm.Items.Add(shm);
+            M(Loc.T("ctx.sticker"), "sticker", () => { HideGhost(); StickerPicker(this, System.Windows.Controls.Primitives.PlacementMode.MousePoint, w); });
             cm.Items.Add(new Separator());
             var paste = M(Loc.T("ctx.paste"), "copy", () => Paste(w), "Ctrl+V");
             M(Loc.T("ctx.selectAll"), "arrange", SelectAll, "Ctrl+A");

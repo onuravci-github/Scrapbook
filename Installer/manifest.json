@@ -1,7 +1,7 @@
 {
   "id": "Creaps.Scrapbook",
   "name": "Scrapbook",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "exe": "Scrapbook.exe",
   "description": {
     "en": "An infinite-canvas notebook for notes, photos and reminders.",

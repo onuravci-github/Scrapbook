@@ -70,7 +70,8 @@ public sealed partial class BoardView
             }
             else
             {
-                var fill = c.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : c.It.Kind == Kind.Ink ? Pal.Br(c.It.Strokes?.FirstOrDefault()?.C ?? "#555555") : Pal.Fill(c.It.Color);
+                var fill = c.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : c.It.Kind == Kind.Ink ? Pal.Br(c.It.Strokes?.FirstOrDefault()?.C ?? "#555555")
+                    : c.It.Kind == Kind.Shape ? new SolidColorBrush(Shapes.ColorOf(c.It)) : c.It.Kind == Kind.Sticker ? Pal.Br("#F2E6CF") : Pal.Fill(c.It.Color);
                 dot = new Ellipse { Width = 12, Height = 12, Fill = fill, Stroke = Pal.Br("#66000000"), StrokeThickness = 1, Cursor = Cursors.Hand };
             }
             dot.ToolTip = c == v ? Loc.T("layer.thisCard") : c.It.KindName + (string.IsNullOrWhiteSpace(c.It.Summary()) ? "" : ": " + c.It.Summary());

@@ -130,6 +130,8 @@ public sealed partial class BoardView : Grid
             Kind.Heading => new HeadingCard(this, it),
             Kind.Frame => new FrameCard(this, it),
             Kind.Ink => new InkCard(this, it),
+            Kind.Shape => new ShapeCard(this, it),
+            Kind.Sticker => new StickerCard(this, it),
             _ => new NoteCard(this, it)
         };
         views[it.Id] = v;

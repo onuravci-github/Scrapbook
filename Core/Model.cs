@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Scrapbook.Core;
 
-public enum Kind { Note, List, Image, Audio, Link, File, Video, Heading, Frame, Ink }
+public enum Kind { Note, List, Image, Audio, Link, File, Video, Heading, Frame, Ink, Shape, Sticker }
 
 /// <summary>The whole notebook: sections → pages → cards. Saved to a single JSON file.
 /// Property names of the model classes in this file define the notebook file format; do not rename them.</summary>
@@ -142,7 +142,9 @@ public sealed class Item
     public string Favicon { get; set; }
     public string Font { get; set; }           // "hand" = handwriting
     public double FontSize { get; set; }
-    public string Style { get; set; }          // image: polaroid | plain | round ; ink: pen | marker
+    public string Style { get; set; }          // image: polaroid | plain | round ; shape: rect | round | ellipse | ...; sticker: emoji | creaps sticker id
+    public bool? Filled { get; set; }          // shape: filled (true) or outline only
+    public double? Stroke { get; set; }        // shape: outline width
     public bool Tape { get; set; }
     public bool HideDone { get; set; }
     public List<InkStroke> Strokes { get; set; }
@@ -175,7 +177,7 @@ public sealed class Item
     {
         Kind.Note => Loc.T("kind.note"), Kind.List => Loc.T("kind.list"), Kind.Image => Loc.T("kind.image"), Kind.Audio => Loc.T("kind.audio"),
         Kind.Link => Loc.T("kind.link"), Kind.File => Loc.T("kind.file"), Kind.Video => Loc.T("kind.video"), Kind.Heading => Loc.T("kind.heading"),
-        Kind.Frame => Loc.T("kind.frame"), Kind.Ink => Loc.T("kind.ink"), _ => Loc.T("kind.card")
+        Kind.Frame => Loc.T("kind.frame"), Kind.Ink => Loc.T("kind.ink"), Kind.Shape => Loc.T("kind.shape"), Kind.Sticker => Loc.T("kind.sticker"), _ => Loc.T("kind.card")
     };
 
     public string Summary()
@@ -190,6 +192,8 @@ public sealed class Item
             Kind.File or Kind.Video => FileName ?? Title,
             Kind.Frame => Title ?? Loc.T("kind.frame"),
             Kind.Ink => Loc.T("kind.ink"),
+            Kind.Shape => Loc.T("kind.shape"),
+            Kind.Sticker => Style == "emoji" ? Text : Loc.T("kind.sticker"),
             _ => Text
         };
         s = (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();

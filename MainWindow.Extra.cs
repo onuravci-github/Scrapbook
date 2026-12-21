@@ -551,6 +551,7 @@ public sealed partial class MainWindow
             if (UpdatesAvailable) Row("refresh", Loc.T("update.checkNow"), () => CheckForUpdates(manual: true));
             Row("external", Loc.T("sec.privacy"), () => BoardView.OpenUrl(PrivacyUrl));
             Row("power", Loc.T("settings.quit"), Quit);
+            sp.Children.Add(CreapsBlock(() => pop.IsOpen = false));
             var info = U.T(Loc.F("settings.stats", Book.AllPages.Count(), Book.AllItems().Count(), Txt.Size(DirSize(Store.MediaDir))) + "  ·  " + AppPaths.Name + " " + AppVersion, 11.5, "Sub");
             info.Margin = new Thickness(4, 10, 0, 0);
             sp.Children.Add(info);

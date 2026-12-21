@@ -30,6 +30,9 @@ public sealed partial class MainWindow
         menu.Items.Add(Loc.T("tray.today"), null, (s, e) => { ShowFromTray(); OpenDay(DateTime.Today); });
         menu.Items.Add(Loc.T("tray.reminders"), null, (s, e) => { ShowFromTray(); SetSideView("remind"); });
         menu.Items.Add(new WF.ToolStripSeparator());
+        // Creaps Hub: opens it, or (not installed yet) shows the window so the install progress toasts are visible
+        menu.Items.Add(Loc.T("tray.hub"), null, (s, e) => { if (!Creaps.Updates.CreapsLinks.HubInstalled) ShowFromTray(); HubClicked(); });
+        menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add(Loc.T("tray.quit"), null, (s, e) => Quit());
         tray.ContextMenuStrip = menu;
         ApplyAutoStart();
