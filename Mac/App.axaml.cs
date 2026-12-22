@@ -88,7 +88,7 @@ public partial class MacApp : Application
         AvaloniaXamlLoader.Load(this);
         // the app's menu at the top left of the screen: Avalonia reads it now and ignores a later one (the texts follow in Prepare)
         NativeMenuItem Entry(string key, Action<MainWindow> act) { var i = menu[key] = new NativeMenuItem("…"); i.Click += (_, _) => { if (main != null) { main.ShowFromTray(); act(main); } }; return i; }
-        var about = menu["mac.menu.about"] = new NativeMenuItem("…"); about.Click += (_, _) => Native.ShowAbout();
+        var about = Entry("mac.menu.about", w => w.ShowAbout());
         var settings = Entry("mac.menu.settings", w => w.OpenSettingsPublic()); settings.Gesture = new(Avalonia.Input.Key.OemComma, Command);
         var all = new NativeMenu { about, new NativeMenuItemSeparator(), settings };
         if (MacUpdate.CanUpdate) all.Add(Entry("mac.menu.updates", w => w.CheckForUpdates(manual: true)));
@@ -102,6 +102,9 @@ public partial class MacApp : Application
     {
         base.OnFrameworkInitializationCompleted();
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime life) return;
+#if LOCAL_TESTS
+        if (InsteadOfStart != null) { life.ShutdownMode = ShutdownMode.OnExplicitShutdown; Avalonia.Threading.Dispatcher.UIThread.Post(InsteadOfStart, Avalonia.Threading.DispatcherPriority.Background); return; }
+#endif
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             Store.Log("ERROR: " + e.Exception);
@@ -120,6 +123,11 @@ public partial class MacApp : Application
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime act)
             act.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) main?.ShowFromTray(); };   // click on the Dock icon
     }
+
+#if LOCAL_TESTS
+    /// <summary>The tests with macOS' real windows and menus (PlatformTests) run in the app itself, in place of its start.</summary>
+    internal static Action InsteadOfStart;
+#endif
 
     static void Start()
     {

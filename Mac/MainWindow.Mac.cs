@@ -87,6 +87,30 @@ public sealed partial class MainWindow
         });
     }
 
+    /// <summary>
+    /// The app's own "About" card. The system's About window asks macOS for the app's icon, and where its icon service hangs, the whole app
+    /// hangs with it (seen on a real Mac in Bridge and Painter); this one needs nothing from outside.
+    /// </summary>
+    public void ShowAbout()
+    {
+        if (System.Windows.Window.Shown.Any(x => Equals(x.Tag, "about"))) return;
+        var w = UI.Dlg.Make(this, 340, out var sp); w.Tag = "about";
+        void Add(Avalonia.Controls.Control c, double top) { c.HorizontalAlignment = HorizontalAlignment.Center; c.Margin = new Thickness(0, top, 0, 0); sp.Children.Add(c); }
+        Avalonia.Controls.TextBlock Line(string text, double size, string color, FontWeight? weight = null) { var t = U.T(text, size, color, weight); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; return t; }
+        Add(new Image { Source = U.AppLogo(144), Width = 72, Height = 72 }, 0);
+        var name = Line(Loc.T("app.name"), 28, "Ink", FontWeights.Bold); name.FontFamily = U.Hand; Add(name, 8);
+        Add(Line(Loc.F("mac.about.version", AppVersion), 13, "Sub"), 2);
+        Add(Line(Loc.T("mac.about.what"), 13, "Ink"), 10);
+        var link = Line("github.com/onuravci-github/Scrapbook", 13, "Accent"); link.TextDecorations = TextDecorations.Underline; link.Cursor = U.PointingHand;
+        link.PointerPressed += (_, e) => { e.Handled = true; BoardView.OpenUrl("https://" + link.Text); };
+        Add(link, 10);
+        Add(Line("© 2026 Onur AVCI", 12, "Sub"), 12);
+        Add(Line(Loc.T("mac.about.uses"), 12, "Sub"), 2);
+        var ok = U.TextBtn(Loc.T("common.close"), null, w.Close, true); ok.MinWidth = 96; Add(ok, 16);
+        w.KeyDown += (_, e) => { if (e.Key == Key.Enter) w.Close(); };
+        w.ShowDialog();
+    }
+
     (Key key, long at, bool menu) lastKey;
 
     /// <summary>macOS gives a key either to the menu or to the window. Should it ever give it to both, the second one within a moment is dropped.</summary>
@@ -101,12 +125,27 @@ public sealed partial class MainWindow
     internal void PressFromMenu(Key k, Avalonia.Input.KeyModifiers mods)
     {
         if (Twice(k, menu: true)) return;
+#if LOCAL_TESTS
+        MenuPresses++;
+#endif
         var to = Keyboard.FocusedElement as Avalonia.Input.InputElement ?? Board;
+        // the web page gets its own keys from macOS; chosen in the menu, they must not land on the cards beside it
+        if (to is NativeWebView page && page.TryGetCommandManager() is { } web)
+        {
+            bool shift = (mods & Shift) != 0;
+            Action act = k switch { Key.C => web.Copy, Key.X => web.Cut, Key.V => web.Paste, Key.A => web.SelectAll, Key.Z when shift => web.Redo, Key.Z => web.Undo, _ => null };
+            if (act != null) { act(); return; }
+        }
         fromMenu = true;
         try { to.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = to, Key = k, KeyModifiers = mods }); }
         finally { fromMenu = false; Keyboard.Release(k); }
     }
     bool fromMenu;
+#if LOCAL_TESTS
+    internal int MenuPresses;
+    internal Avalonia.Controls.TextBox SearchField => search;
+    internal Avalonia.Controls.TextBox TitleField => pageTitle;
+#endif
 
     /// <summary>The keys every Mac window has: ⌘W, ⌘M, ⌘comma, and Esc for what lies on top. True when the key is done with.</summary>
     bool MacKey(Key key, bool command, KeyEventArgs e)

@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using Avalonia;
 using Creaps.Updates;
 
 namespace Scrapbook.Core
@@ -597,14 +598,6 @@ namespace Scrapbook.Core
         {
             Native.TrimMemory();
             Check(true, "reduce motion", Native.ReduceMotion);
-            // the picture tests run without macOS' own keys; here is the real thing
-            var keys = Avalonia.Application.Current.PlatformSettings.HotkeyConfiguration;
-            var field = new Avalonia.Controls.TextBox { Text = "abc" };
-            TestApp.Window.Content = field;
-            void Key(Avalonia.Input.Key k) => field.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = field, Key = k, KeyModifiers = Avalonia.Input.KeyModifiers.Meta });
-            Key(Avalonia.Input.Key.A);
-            Check(keys.CommandModifiers == Avalonia.Input.KeyModifiers.Meta && field.SelectedText == "abc", "⌘A in a text field", field.SelectedText);
-            TestApp.Window.Content = null;
             Check(Throws<FileNotFoundException>(() => Native.Open(File_("missing.txt"))) && Throws<IOException>(() => Native.Open("xyzzy-nothing://a")), "open: throws when nothing can open it");
             Check(Recorder.DeviceCount is 0 or 1, "sound input present (not opened)", Recorder.DeviceCount);
         }
@@ -612,7 +605,7 @@ namespace Scrapbook.Core
         // ---------------------------------------------------------------- with a real window
 
         /// <summary>
-        /// --platformtest=folder: starts a real (not headless) app with one window and runs all tests in it, the web page included.
+        /// --platformtest=folder: runs all tests in the app itself, on a Mac with real windows, elsewhere without a screen.
         /// Call it first in Main: <c>if (PlatformTests.TryRun(args, out int code)) return code;</c>
         /// </summary>
         public static bool TryRun(string[] args, out int code)
@@ -621,11 +614,25 @@ namespace Scrapbook.Core
             var folder = args.FirstOrDefault(a => a.StartsWith("--platformtest="))?["--platformtest=".Length..];
             if (folder == null) return false;
             Loc.Init("en");
-            var groups = Groups.Append(("web page", WebPage)).ToArray();
+            var groups = Groups.Append(("edit keys", EditKeys)).Append(("web page", WebPage)).ToArray();
             code = TestHost.Run(args, folder, groups.Select(g => g.Item1).ToArray(), 150, from =>
             {
-                TestApp.Tests = () => { Prepare(TestHost.Report, folder); TestHost.RunGroups(groups, from); };
-                Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(Avalonia.AppBuilderDesktopExtensions.UsePlatformDetect(Avalonia.AppBuilder.Configure<TestApp>()), []);
+                void Tests()
+                {
+                    Window = new Avalonia.Controls.Window { Width = 500, Height = 400, Title = "Scrapbook platform tests" };
+                    Window.Show();
+                    Prepare(TestHost.Report, folder); TestHost.RunGroups(groups, from);
+                    Native.EndProcess(0);
+                }
+                if (Mac)
+                {
+                    MacApp.InsteadOfStart = Tests;
+                    Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(MacApp.Build(), []);
+                    return;
+                }
+                // on other systems without a window on the screen
+                MacApp.WithFont(Avalonia.Headless.AvaloniaHeadlessPlatformExtensions.UseHeadless(Avalonia.AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz(), new Avalonia.Headless.AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })).SetupWithoutStarting();
+                Tests();
             });
             return true;
         }
@@ -654,26 +661,99 @@ namespace Scrapbook.Core
             return true;
         }
 
-        sealed class TestApp : Avalonia.Application
-        {
-            public static Action Tests;
-            public static Avalonia.Controls.Window Window;
+        /// <summary>A plain window for the web page test.</summary>
+        static Avalonia.Controls.Window Window;
 
-            public override void OnFrameworkInitializationCompleted()
+        [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+        static extern IntPtr NewKeyEvent(IntPtr cls, IntPtr sel, nuint type, ObjC.CGSize at, nuint flags, double time, nint window, IntPtr context, IntPtr characters, IntPtr plain, byte repeat, ushort code);
+        [DllImport("/usr/lib/libobjc.A.dylib")] static extern IntPtr sel_registerName([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+        /// <summary>
+        /// The edit keys in the app's real window. On a Mac each one is an event of macOS that goes the whole way (window, menu at the top of
+        /// the screen, focused field); elsewhere it starts at the menu item. Copy, cut and paste are caught before they reach the clipboard.
+        /// </summary>
+        static void EditKeys()
+        {
+            bool active = TestMode.Active, readOnly = Settings.ReadOnly; TestMode.Active = true; Settings.ReadOnly = true;
+            var cfg = new Settings { W = 1200, H = 760, X = 40, Y = 40, Sound = false, Motion = false, Language = "en" };
+            MacApp.Prepare(cfg, "en", Path.Combine(dir, "keys"), null);
+            var nb = Notebook.Default(); var page = nb.Sections.First(s => !s.Diary).Pages[0];
+            page.Items.Add(new Item { Kind = Kind.Note, X = 60, Y = 60, W = 240, H = 140, Text = "abc" });
+            page.Items.Add(new Item { Kind = Kind.List, X = 360, Y = 60, W = 240, H = 100, Title = "abc", Entries = new() { new() { T = "one" } } });
+            nb.LastPage = page.Id;
+            var w = new MainWindow(cfg); w.Show(); w.Open(nb); w.Activate();
+            try
             {
-                if (ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life) return;
-                life.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
-                Window = new Avalonia.Controls.Window
+                IntPtr app = IntPtr.Zero, window = IntPtr.Zero;
+                if (Mac)
                 {
-                    Width = 500, Height = 400, Title = "Scrapbook platform tests",
-                    // no theme here: the window needs a template of its own to show its content
-                    Template = new Avalonia.Controls.Templates.FuncControlTemplate<Avalonia.Controls.Window>((w, _) => new Avalonia.Controls.Presenters.ContentPresenter
-                    { Name = "PART_ContentPresenter", [!Avalonia.Controls.Presenters.ContentPresenter.ContentProperty] = w[!Avalonia.Controls.ContentControl.ContentProperty] }),
-                };
-                Window.Show();
-                Dispatcher.UIThread.Post(() => { try { Tests(); } finally { life.Shutdown(); } }, DispatcherPriority.Background);
-                base.OnFrameworkInitializationCompleted();
+                    using var pool = new ObjC.Pool();
+                    app = ObjC.Send(ObjC.Class("NSApplication", ObjC.AppKit), "sharedApplication"); ObjC.Set(app, "activateIgnoringOtherApps:", true);
+                    window = w.TryGetPlatformHandle() is Avalonia.Platform.IMacOSTopLevelPlatformHandle h ? h.NSWindow : IntPtr.Zero;
+                }
+                bool real = Wait(8, () => w.IsActive) && Mac && window != IntPtr.Zero;
+                Note("edit keys: " + (real ? "real key events" : "from the menu items" + (Mac ? " (the window did not become active)" : "")));
+                if (Mac) Check(Avalonia.Application.Current.PlatformSettings.HotkeyConfiguration.CommandModifiers == Avalonia.Input.KeyModifiers.Meta, "text fields use ⌘");
+                void Press(char c, bool shift = false)
+                {
+                    int before = w.MenuPresses;
+                    if (real)
+                    {
+                        using var pool = new ObjC.Pool();
+                        ushort code = c switch { 'a' => 0, 'z' => 6, 'x' => 7, 'c' => 8, _ => 9 };
+                        var text = ObjC.Str(shift ? char.ToUpperInvariant(c).ToString() : c.ToString()); var number = (nint)ObjC.Send(window, "windowNumber");
+                        for (nuint type = 10; type <= 11; type++)   // down, up
+                            ObjC.Send(app, "sendEvent:", NewKeyEvent(ObjC.Class("NSEvent", ObjC.AppKit), sel_registerName("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+                                type, default, 1u << 20 | (shift ? 1u << 17 : 0), 0, number, IntPtr.Zero, text, text, 0, code));
+                    }
+                    else w.PressFromMenu(Enum.Parse<Avalonia.Input.Key>(c.ToString().ToUpperInvariant()), MacApp.Command | (shift ? Avalonia.Input.KeyModifiers.Shift : 0));
+                    Sleep(0.25);
+                    way = w.MenuPresses > before ? "menu" : "window";
+                }
+                void Type(string t) { (Keyboard.FocusedElement as Avalonia.Input.InputElement)?.RaiseEvent(new Avalonia.Input.TextInputEventArgs { RoutedEvent = Avalonia.Input.InputElement.TextInputEvent, Text = t }); Sleep(0.1); }
+
+                void Field(string name, Avalonia.Controls.TextBox f)
+                {
+                    if (f == null) { Check(false, name + ": field found"); return; }
+                    int cards = page.Items.Count, copied = 0, cut = 0, pasted = 0;
+                    f.CopyingToClipboard += (_, e) => { copied++; e.Handled = true; }; f.CuttingToClipboard += (_, e) => { cut++; e.Handled = true; }; f.PastingFromClipboard += (_, e) => { pasted++; e.Handled = true; };
+                    f.Focus(); f.SelectAll(); Type("abc"); f.ClearSelection();
+                    Press('a'); Check(f.SelectedText == "abc", name + ": ⌘A selects all", f.SelectedText + " via " + way);
+                    Press('c'); Press('x'); Press('v'); Check(copied == 1 && cut == 1 && pasted == 1, name + ": ⌘C, ⌘X and ⌘V arrive once", copied + " " + cut + " " + pasted + " via " + way);
+                    Type("x"); bool typed = f.Text == "x";
+                    Press('z'); Check(typed && f.Text == "abc", name + ": ⌘Z", f.Text + " via " + way);
+                    Press('z', shift: true); Check(f.Text == "x", name + ": ⇧⌘Z", f.Text + " via " + way);
+                    Check(page.Items.Count == cards && w.Board.Sel.Count <= 1, name + ": the cards are left alone", page.Items.Count);
+                }
+                Avalonia.Controls.TextBox Focused() => Keyboard.FocusedElement as Avalonia.Controls.TextBox;
+                Sleep(0.5);
+                Field("search", w.SearchField);
+                w.SearchField.Text = ""; Sleep(0.2);
+                Field("page title", w.TitleField);
+                Keyboard.Focus(w.Board);
+                w.Board.BeginEdit(w.Board.Cards.First(c => c.It.Kind == Kind.List)); Sleep(0.3);
+                Field("list", Focused());
+                w.Board.EndEdit();
+                var note = w.Board.Cards.OfType<Scrapbook.Board.NoteCard>().First();
+                w.Board.BeginEdit(note); Sleep(0.3);
+                var ed = note.Editor; string was = ed.PlainText;
+                Press('a'); Check(ed.SelectedText == was && was == "abc", "note: ⌘A selects all", ed.SelectedText + " via " + way);
+                Type("x"); bool typed = ed.PlainText == "x"; Press('z'); Check(typed && ed.PlainText == was, "note: ⌘Z", ed.PlainText + " via " + way);
+                Press('z', shift: true); Check(ed.PlainText == "x", "note: ⇧⌘Z", ed.PlainText + " via " + way);
+                w.Board.EndEdit(); Keyboard.Focus(w.Board); Sleep(0.2);
+                Press('a'); Check(w.Board.Sel.Count == page.Items.Count, "no field: ⌘A selects the cards", w.Board.Sel.Count + " via " + way);
+                Check(OpensAndCloses(w), "About card opens and closes");
             }
+            finally { w.ReallyQuit = true; w.Hide(); TestMode.Active = active; Settings.ReadOnly = readOnly; }
+        }
+        static string way = "";
+
+        static bool OpensAndCloses(MainWindow w)
+        {
+            bool seen = false;
+            DispatcherTimer.RunOnce(() => { if (System.Windows.Window.Shown.FirstOrDefault(x => Equals(x.Tag, "about")) is { } card) { seen = card.IsVisible; card.Close(); } }, TimeSpan.FromMilliseconds(700));
+            w.ShowAbout();
+            return seen;
         }
 
         static void WebPage()
@@ -684,7 +764,7 @@ namespace Scrapbook.Core
             var titles = new List<string>(); bool failed = false;
             var w = new WebPane();
             w.TitleChanged += titles.Add; w.Failed += () => failed = true;
-            TestApp.Window.Content = w;
+            Window.Content = w;
             w.Source = new Uri("data:text/html;charset=utf-8,<title>Data</title>hello");
             Check(Wait(20, () => titles.Contains("Data") || failed), "web page: data address", string.Join(" | ", titles));
             titles.Clear(); failed = false;
@@ -722,7 +802,7 @@ namespace Scrapbook.Core
             w.ShowMessage("Head", "Text", "Button", () => pressed = true);
             titles.Clear(); w.Source = new Uri(File_("two.html"));
             Check(Wait(10, () => titles.Contains("Two")) && !pressed, "web page: opens again after a failure", string.Join(" | ", titles));
-            TestApp.Window.Content = null; w.Dispose();
+            Window.Content = null; w.Dispose();
             Check(Wait(5, () => w.Released), "web page: web view released");
         }
     }

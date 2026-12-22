@@ -73,3 +73,6 @@ board.resize=Resize (⇧: free aspect ratio)
 board.rotate=Rotate (⇧: 15°)
 ink.pen=Pen (P) · ⇧: straight line
 shape.hint=Click to add · ⇧ while resizing keeps the proportions
+mac.about.version=Version {0}
+mac.about.what=An infinite-canvas notebook that stays on your Mac.
+mac.about.uses=Made with .NET, Avalonia, SkiaSharp, HarfBuzzSharp (MIT) and Inter (OFL 1.1)

@@ -73,3 +73,6 @@ board.resize=Boyutlandır (⇧: oranı serbest bırak)
 board.rotate=Döndür (⇧: 15°)
 ink.pen=Kalem (P) · ⇧: düz çizgi
 shape.hint=Eklemek için tıkla · Boyutlandırırken ⇧ oranı korur
+mac.about.version=Sürüm {0}
+mac.about.what=Sonsuz tuvalli defterin. Her şey senin Mac'inde durur.
+mac.about.uses=.NET, Avalonia, SkiaSharp, HarfBuzzSharp (MIT) ve Inter (OFL 1.1) ile yapıldı

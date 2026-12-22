@@ -342,14 +342,6 @@ namespace Scrapbook.Core
             catch (Exception e) { Store.Log("app nap: " + e.Message); }
         }
 
-        /// <summary>The system's own "About" window; it takes icon and version from Info.plist.</summary>
-        public static void ShowAbout()
-        {
-            if (!Mac) return;
-            try { using var pool = new ObjC.Pool(); ObjC.Send(ObjC.Send(ObjC.Class("NSApplication", ObjC.AppKit), "sharedApplication"), "orderFrontStandardAboutPanel:", IntPtr.Zero); }
-            catch (Exception e) { Store.Log("about: " + e.Message); }
-        }
-
         /// <summary>The window frame follows the notebook theme.</summary>
         public static void DarkTitle(Avalonia.Controls.Window w, bool dark) => w.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
 

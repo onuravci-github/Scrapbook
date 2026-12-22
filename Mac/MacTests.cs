@@ -175,6 +175,25 @@ static partial class MacTests
         Click(Mid(Card(Kind.List))); int cards = page.Items.Count;
         Menu(Key.D); Ok(page.Items.Count == cards + 1, "menu: ⌘D duplicates once"); Press(Key.D, cmd); Ok(page.Items.Count >= cards + 1, "the same key right after the menu"); while (page.Items.Count > cards) Press(Key.Z, cmd);
         Menu(Key.F); Type("abc"); Menu(Key.A); Type("x"); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Any(t => t.IsFocused && t.Text == "x"), "menu: ⌘F, and ⌘A in the search field  [" + (Keyboard.FocusedElement as Avalonia.Controls.TextBox)?.Text + "]"); Press(Key.Escape); Esc();
+        // copy, cut, paste, undo and select all in every kind of text field, through the menu (the clipboard here is one of the test's own)
+        void Edits(string name, Func<string> text)
+        {
+            int before = page.Items.Count; var bad = new List<string>();
+            void Step(string what, string want) { if (text() != want) bad.Add($"{what}: \"{text()}\" instead of \"{want}\""); }
+            Menu(Key.A); Type("ışık 1"); Step("⌘A and typing", "ışık 1");
+            Menu(Key.A); Menu(Key.C); Press(Key.End); Menu(Key.V); Step("⌘C ⌘V", "ışık 1ışık 1");
+            Menu(Key.Z); Step("⌘Z", "ışık 1"); Menu(Key.Z, RawInputModifiers.Shift); Step("⇧⌘Z", "ışık 1ışık 1");
+            Menu(Key.A); Menu(Key.X); Step("⌘X", ""); Menu(Key.V); Step("⌘V", "ışık 1ışık 1");
+            if (page.Items.Count != before) bad.Add("cards changed");
+            Ok(bad.Count == 0, $"edit keys in {name} {string.Join("; ", bad)}");
+        }
+        string Field() => (Keyboard.FocusedElement as Avalonia.Controls.TextBox)?.Text ?? "(no field)";
+        Menu(Key.F); Edits("the search field", Field); Press(Key.Escape); Esc();
+        w.TitleField.Focus(); var title = w.TitleField.Text; Edits("the page title", Field); Press(Key.Escape); Ok(page.Title == title, "Esc leaves the page title as it was");
+        list = Card(Kind.List); var kept = System.Text.Json.JsonSerializer.Serialize(list.It.Entries); Click(Mid(list)); Press(Key.Enter); Edits("a list", Field); Esc(); Press(Key.Z, cmd); Esc();
+        Ok(System.Text.Json.JsonSerializer.Serialize(Card(Kind.List).It.Entries) == kept, "undo brings the list back");
+        var some = Card(Kind.Note); var words = some.It.Text; b.BeginEdit(some); Pump(0.2); Edits("a note", () => ((NoteCard)some).Editor.PlainText); Esc(); Press(Key.Z, cmd); Ok(Card(Kind.Note).It.Text == words, "undo brings the note back"); Esc();
+        Click(Mid(Card(Kind.List))); Tap("bar.addTag"); Edits("the tag field of a popup", Field); (Keyboard.FocusedElement as Avalonia.Controls.TextBox)?.Clear(); Click(new Point(800, 90)); Esc(); Esc();
         Press(Key.OemComma, cmd); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "⌘comma opens the settings"); Shot("settings-key"); Press(Key.Escape); Ok(!w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "Esc closes them");
         Press(Key.M, cmd); Ok(w.WindowState == Avalonia.Controls.WindowState.Minimized, "⌘M minimizes"); w.ShowFromTray(); Pump(0.3);
 
@@ -276,6 +295,7 @@ static partial class MacTests
             press.Start(); answer = w.Confirm("?", "?", "mac.do.delete", final); press.Stop(); return open ? answer : null;
         }
         Ok(Return(false) == true && Return(true) == false, "Return answers a question, but never deletes for good");
+        Dialog("about", w.ShowAbout);
         Dialog("password", () => Dlg.NewPassword(w, Loc.T("sec.onTitle"), Loc.T("sec.onText"), false));
         TestMode.Active = true;
         Dialog("alarm", () => AlarmToast.Show(Loc.T("day.today") + " 14:30", S("Biletleri al", "Buy tickets"), S("Kişisel › Sonbahar gezisi", "Personal › Autumn trip"), true, false));

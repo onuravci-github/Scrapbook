@@ -364,6 +364,9 @@ namespace Scrapbook.Rich
         public void SetCaretFromPoint(Point? p) { if (p is Point q) { var (pos, end) = HitTest(q); Select(pos, pos, end); } else Select(doc.Length, doc.Length); }
 
         public void ClearSelection() => Select(0, 0);
+#if LOCAL_TESTS
+        internal string SelectedText => doc.TextBetween(Selection.a, Selection.b);
+#endif
 
         /// <summary>Selects a range of characters.</summary>
         public void SelectRange(int start, int end) => Select(start, end);
