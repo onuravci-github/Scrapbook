@@ -11,7 +11,7 @@ namespace Scrapbook.Core;
 public static class SingleInstance
 {
     static FileStream held;
-    static Socket server;
+    static CancellationTokenSource listening;
 
     // in the app's own folder: macOS empties the temp folder of files unused for three days, and the app can run for weeks
     static string LockFile(string id) => Path.Combine(AppPaths.Data, id + ".lock");
@@ -41,29 +41,36 @@ public static class SingleInstance
             s.Bind(new UnixDomainSocketEndPoint(path));
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             s.Listen(8);
-            server = s;
-            new Thread(() => Serve(s, onWake, onQuit)) { IsBackground = true, Name = "single instance" }.Start();
+            listening = new CancellationTokenSource();
+            var stop = listening.Token;
+            _ = Task.Run(() => Serve(s, onWake, onQuit, stop));
         }
         catch (Exception e) { Store.Log("single instance: " + e.Message); }   // still the first copy, only deaf
         return true;
     }
 
-    static void Serve(Socket s, Action onWake, Action onQuit)
+    /// <summary>
+    /// Asynchronous on purpose. On macOS closing a socket while a thread waits in Accept never returns, so the app could not end; and
+    /// setting a time limit on a connection whose other side has already hung up is an error there, so the signal was lost.
+    /// </summary>
+    static async Task Serve(Socket s, Action onWake, Action onQuit, CancellationToken stop)
     {
+        using var _ = s;
         var b = new byte[1];
-        while (server == s)
+        while (!stop.IsCancellationRequested)
         {
             try
             {
-                using var c = s.Accept();
-                c.ReceiveTimeout = 2000;
-                if (c.Receive(b) == 1) (b[0] == 'q' ? onQuit : onWake)?.Invoke();
+                using var c = await s.AcceptAsync(stop);
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                limit.CancelAfter(2000);
+                if (await c.ReceiveAsync(b.AsMemory(), limit.Token) == 1) (b[0] == 'q' ? onQuit : onWake)?.Invoke();
             }
             catch (Exception e)
             {
-                if (server != s) return;
+                if (stop.IsCancellationRequested) return;
                 Store.Log("single instance: " + e.Message);
-                Thread.Sleep(200);
+                await Task.Delay(200, CancellationToken.None);
             }
         }
     }
@@ -79,7 +86,6 @@ public static class SingleInstance
                 using var c = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
                 c.Connect(new UnixDomainSocketEndPoint(path));
                 c.Send(quit ? "q"u8 : "w"u8);
-                c.Shutdown(SocketShutdown.Send);
                 return;
             }
             catch (SocketException) { if (quit && !Running(id)) return; Thread.Sleep(200); }   // it may still be starting
@@ -96,8 +102,7 @@ public static class SingleInstance
     /// <summary>Gives the place free (before a restart; ending the process does the same).</summary>
     public static void Release(string id)
     {
-        var s = server; server = null;
-        s?.Dispose();
+        listening?.Cancel(); listening = null;   // the listener closes its socket by itself
         if (held == null) return;
         try { File.Delete(SocketFile(id)); } catch { }
         held.Dispose(); held = null;

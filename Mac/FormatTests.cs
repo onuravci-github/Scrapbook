@@ -35,16 +35,13 @@ static partial class MacTests
         foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) { var t = Path.Combine(to, Path.GetRelativePath(from, f)); Directory.CreateDirectory(Path.GetDirectoryName(t)); File.Copy(f, t, true); }
     }
 
-    static void SelfTest(string dir)
-    {
-        Loc.Init("tr"); Theme.Apply(Theme.All[0]);
-        Texts();
-        Encryption(Path.Combine(dir, "vault"));
-        FromWindows(dir);
-        ForWindows(dir);
-        RichTests.Run(Ok, dir);
-        PlatformTests.Run(Ok, Path.Combine(dir, "platform"));
-    }
+    static (string name, Action run)[] SelfTests(string dir) =>
+    [
+        ("texts", Texts), ("encryption", () => Encryption(Path.Combine(dir, "vault"))), ("Windows to Mac", () => FromWindows(dir)), ("Mac to Windows", () => ForWindows(dir)),
+        ("rich text", () => RichTests.Run(Ok, dir)),
+        // on a Mac these run with a real window (--platformtest)
+        .. OperatingSystem.IsMacOS() ? [] : PlatformTests.Groups.Select(g => (g.name, (Action)(() => { PlatformTests.Prepare((k, t) => Ok(k, "platform: " + t), Path.Combine(dir, "platform")); g.run(); })))
+    ];
 
     static void Texts()
     {

@@ -1,5 +1,5 @@
 # Builds the Mac version on a real Mac, tests it there and keeps the packages. Started by hand (or by pushing the mac branch).
-# The Intel Mac does the whole job and packs both kinds; mac-arm.yml repeats the tests on Apple Silicon when a machine is free.
+# The Intel Mac does the whole job and packs both kinds.
 name: Mac
 on:
   workflow_dispatch:
@@ -56,8 +56,13 @@ jobs:
           pgrep -fl Scrapbook.app/Contents/MacOS/Scrapbook
           ps -o rss=,command= -p "$(pgrep -f Scrapbook.app/Contents/MacOS/Scrapbook | head -1)"
           ! grep -E ' (ERROR|FATAL): ' "$RUNNER_TEMP/d/cache/logs/scrapbook.log"
+          # Avalonia answers "User canceled (-128)" to a quit from outside and then ends its own loop: only the process counts
           osascript -e 'quit app "Scrapbook"' || true
-          sleep 6; ! pgrep -fl Scrapbook.app/Contents/MacOS/Scrapbook   # "Quit" really ends it
+          for i in $(seq 20); do pgrep -f Scrapbook.app/Contents/MacOS/Scrapbook >/dev/null || break; sleep 0.5; done; echo "gone after about $i half seconds"
+          tail -n 5 "$RUNNER_TEMP/d/cache/logs/scrapbook.log"
+          ! pgrep -fl Scrapbook.app/Contents/MacOS/Scrapbook
+          ! grep "ended the hard way" "$RUNNER_TEMP/d/cache/logs/scrapbook.log"
+          test -s "$RUNNER_TEMP/d/Notebook/notebook.json"   # saved on the way out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: desktop, path: "${{ runner.temp }}/x" }

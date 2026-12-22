@@ -38,8 +38,6 @@ public partial class MacApp : Application
         if (!SingleInstance.TryBecomeFirst(id, () => Ui(() => main?.ShowFromTray()), () => Ui(() => main?.Quit()))) { SingleInstance.Signal(id, false); return 0; }
 
         int exit = Build().StartWithClassicDesktopLifetime(args.Where(a => !a.StartsWith("--")).ToArray(), ShutdownMode.OnExplicitShutdown);
-        Vault.CleanTemp();   // decrypted copies made for other programs
-        SingleInstance.Release(id);
         if (restart != null && Environment.ProcessPath is string exe)
         {
             var next = restart.Where(a => !a.StartsWith("--after=", StringComparison.OrdinalIgnoreCase)).Append("--after=" + Environment.ProcessId).ToArray();
@@ -50,6 +48,10 @@ public partial class MacApp : Application
             }
             catch (Exception e) { Store.Log("restart: " + e.Message); }
         }
+        // everything is saved; tidying up must never keep the app (and with it an update or the Mac's shutdown) waiting
+        new Thread(() => { Thread.Sleep(5000); Store.Log("quit: ended the hard way"); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
+        Vault.CleanTemp();   // decrypted copies made for other programs
+        SingleInstance.Release(id);
         return exit;
     }
 

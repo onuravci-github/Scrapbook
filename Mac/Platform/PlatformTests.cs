@@ -30,40 +30,24 @@ namespace Scrapbook.Core
         static Action<bool, string> ok;
         static string dir;
 
-        /// <summary>All tests that need no real window. Call it on the UI thread; dir is a folder for test files.</summary>
-        public static void Run(Action<bool, string> check, string folder)
+        /// <summary>The tests in groups; call them on the UI thread after <see cref="Prepare"/>. TestHost gives each its own time limit.</summary>
+        public static (string name, Action run)[] Groups =>
+        [
+            ("layouts", Layouts), ("wav", Wav), ("player", () => PlayerStates(AudioInfo.MakeTone(File_("tone.wav"), 1.5, 440))), ("recording saved", Recording),
+            ("local key", LocalKey), ("single instance", Instance), ("login item", Login), ("update", Update),
+            .. Mac ? new (string, Action)[] { ("trash", Trash), ("pictures", Pictures), ("formats", Formats), ("video", () => Video(false)), ("turned video", () => Video(true)), ("app swap", Swap), ("system calls", SystemCalls) } : [("other systems", OtherSystems)]
+        ];
+
+        /// <summary>dir is a folder for test files.</summary>
+        public static void Prepare(Action<bool, string> check, string folder)
         {
             ok = check; dir = Path.GetFullPath(folder);
             Directory.CreateDirectory(dir);
-            if (!AppPaths.IsTest) { ok(false, "platform: CREAPS_DATA_DIR must be set"); return; }
+            if (!AppPaths.IsTest) throw new InvalidOperationException("CREAPS_DATA_DIR must be set");
             if (Store.Root == null) Store.Init(Path.Combine(dir, "notebook"));
-            Group("layouts", Layouts);
-            Group("wav", Wav);
-            Group("player", () => PlayerStates(AudioInfo.MakeTone(File_("tone.wav"), 1.5, 440)));
-            Group("recording saved", Recording);
-            Group("local key", LocalKey);
-            Group("single instance", Instance);
-            Group("login item", Login);
-            Group("update", Update);
-            if (Mac)
-            {
-                Group("trash", Trash);
-                Group("pictures", Pictures);
-                Group("formats", Formats);
-                Group("video", () => { Video(false); Video(true); });
-                Group("app swap", Swap);
-                Group("system calls", SystemCalls);
-            }
-            else Group("other systems", OtherSystems);
         }
 
-        static void Group(string name, Action a)
-        {
-            try { a(); }
-            catch (Exception e) { ok(false, "platform: " + name + " threw " + (e as AggregateException)?.InnerException + e); }
-        }
-
-        static void Check(bool good, string name, object info = null) => ok(good, "platform: " + name + (info == null ? "" : "  [" + info + "]"));
+        static void Check(bool good, string name, object info = null) => ok(good, name + (info == null ? "" : "  [" + info + "]"));
         static string File_(string name) => Path.Combine(dir, name);
         static bool Throws<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
 
@@ -571,13 +555,13 @@ namespace Scrapbook.Core
             code = 0;
             var folder = args.FirstOrDefault(a => a.StartsWith("--platformtest="))?["--platformtest=".Length..];
             if (folder == null) return false;
-            int good = 0, bad = 0;
-            void Report(bool k, string text) { if (k) good++; else bad++; Console.WriteLine((k ? "PASS  " : "FAIL  ") + text); }
-            new Thread(() => { Thread.Sleep(300_000); Console.WriteLine("FAIL  platform: tests did not finish in 5 minutes"); Environment.Exit(3); }) { IsBackground = true }.Start();
-            TestApp.Tests = () => { Run(Report, folder); Group("web page", WebPage); };
-            Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(Avalonia.AppBuilderDesktopExtensions.UsePlatformDetect(Avalonia.AppBuilder.Configure<TestApp>()), []);
-            Console.WriteLine($"{good} passed, {bad} failed");
-            code = bad == 0 && good > 0 ? 0 : 1;
+            Loc.Init("en");
+            var groups = Groups.Append(("web page", WebPage)).ToArray();
+            code = TestHost.Run(args, folder, groups.Select(g => g.Item1).ToArray(), 90, from =>
+            {
+                TestApp.Tests = () => { Prepare(TestHost.Report, folder); TestHost.RunGroups(groups, from); };
+                Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(Avalonia.AppBuilderDesktopExtensions.UsePlatformDetect(Avalonia.AppBuilder.Configure<TestApp>()), []);
+            });
             return true;
         }
 

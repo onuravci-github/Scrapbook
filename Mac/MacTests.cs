@@ -20,15 +20,7 @@ namespace Scrapbook;
 /// </summary>
 static partial class MacTests
 {
-    static int fail, passed;
-    static readonly List<string> log = new();
-
-    static void Ok(bool ok, string what)
-    {
-        if (ok) passed++; else fail++;
-        var l = (ok ? "ok   " : "FAIL ") + what;
-        log.Add(l); Console.WriteLine(l);
-    }
+    static void Ok(bool ok, string what) => TestHost.Report(ok, what);
 
     public static bool TryRun(string[] args, out int code)
     {
@@ -41,13 +33,13 @@ static partial class MacTests
         var dir = Path.GetFullPath(self ?? shots);
         Directory.CreateDirectory(dir);
         TestMode.Active = true; Settings.ReadOnly = true;
-        AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
-        try { if (self != null) SelfTest(dir); else Shots(dir, V("lang") ?? "en"); }
-        catch (Exception e) { Ok(false, "no exception: " + e); }
-        Ok(!File.Exists(Store.LogFile) || !File.ReadAllText(Store.LogFile).Contains("missing string"), "no missing texts");
-        Console.WriteLine($"{passed} passed, {fail} failed");
-        File.WriteAllLines(Path.Combine(dir, "result.txt"), log.Append($"{passed} passed, {fail} failed"));
-        code = fail == 0 ? 0 : 1;
+        var groups = self != null ? SelfTests(dir) : [("pictures of every screen", () => Shots(dir, V("lang") ?? "en"))];
+        code = TestHost.Run(args, dir, groups.Select(g => g.name).ToArray(), self != null ? 90 : 300, from =>
+        {
+            AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            Loc.Init("tr"); Theme.Apply(Theme.All[0]);
+            TestHost.RunGroups(groups, from);
+        });
         return true;
     }
 
