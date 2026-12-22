@@ -67,7 +67,7 @@ Denetim yalnız isteğin kendisini gönderir (kimlik ya da kullanım verisi yok)
   menü çubuğunda kalır, hatırlatıcılar yine çalar.
 - Bağlantı önizlemesi macOS'in kendi WebKit'ini kullanır. Ses kaydı için macOS bir kez mikrofon izni sorar.
   WMA ve OGG sesler Mac'te çalınamaz; dosyalar olduğu gibi durur.
-- *Bu Mac'te hatırla* Mac'inin anahtar zinciriyle korunur. Google Drive'a yedekleme yayınlanan Mac sürümünde henüz yok.
+- *Bu Mac'te hatırla* ve Drive yedeği için Google oturumu Mac'inin anahtar zinciriyle korunur.
 - Defter: `~/Documents/Scrapbook` (Belgeler). Ayarlar: `~/Library/Application Support/Creaps/Scrapbook`. Önbellek ve loglar: `~/Library/Caches/Creaps.Scrapbook`.
 - Mac sürümü `Mac/` klasöründe (Avalonia, .NET 10) ve Windows sürümüyle aynı ekran dosyalarını kullanır; `Mac/package.sh` onu Mac'te paketler.
 

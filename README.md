@@ -67,7 +67,7 @@ The check sends only the request itself (no IDs, no usage data).
   Scrapbook in the menu bar, so reminders still ring.
 - The link preview uses the WebKit that is part of macOS. macOS asks once before Scrapbook may use the microphone for voice notes.
   Sounds in WMA and OGG can't be played on a Mac; the files stay as they are.
-- *Remember on this Mac* is protected by your Mac's keychain. Backup to Google Drive is not in the released Mac version yet.
+- *Remember on this Mac* and the Google sign-in for Drive backups are protected by your Mac's keychain.
 - Notebook: `~/Documents/Scrapbook`. Settings: `~/Library/Application Support/Creaps/Scrapbook`. Cache and logs: `~/Library/Caches/Creaps.Scrapbook`.
 - The Mac version is in `Mac/` (Avalonia, .NET 10) and uses the same screen files as the Windows one; `Mac/package.sh` builds it on a Mac.
 
