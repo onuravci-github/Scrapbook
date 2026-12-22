@@ -1,10 +1,11 @@
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace Scrapbook.Board;
 
 /// <summary>Screen-fixed backdrop: plain paper or a stylized vector-drawn scene (animates slowly if animated).</summary>
-public sealed class BackdropView : FrameworkElement
+public sealed class BackdropView : Drawn
 {
     Backdrop bd;
     readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
@@ -17,7 +18,12 @@ public sealed class BackdropView : FrameworkElement
         IsHitTestVisible = false;
         timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
         timer.Tick += (s, e) => InvalidateVisual();
+#if MAC
+        AttachedToVisualTree += (s, e) => UpdateTimer();
+        DetachedFromVisualTree += (s, e) => timer.Stop();
+#else
         IsVisibleChanged += (s, e) => UpdateTimer();
+#endif
     }
 
     public Backdrop Current => bd;
@@ -31,7 +37,7 @@ public sealed class BackdropView : FrameworkElement
         UpdateTimer();
     }
 
-    readonly System.Windows.Media.Effects.BlurEffect blur = new() { KernelType = System.Windows.Media.Effects.KernelType.Gaussian, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+    readonly BlurEffect blur = new() { KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
 
     /// <summary>Prominence: blur (frosted glass) + slight dimming.</summary>
     public void ApplyFx()
@@ -46,7 +52,7 @@ public sealed class BackdropView : FrameworkElement
     {
         var win = Window.GetWindow(this);
         // stops while in the background (switched to another app) so the CPU isn't wasted
-        bool run = bd != null && bd.Animated && Motion && IsVisible && win != null && win.WindowState != WindowState.Minimized && (win.IsActive || TimeOverride < 0 && TestMode.Active);
+        bool run = bd != null && bd.Animated && Motion && IsVisible && win != null && win.IsVisible && win.WindowState != WindowState.Minimized && (win.IsActive || TimeOverride < 0 && TestMode.Active);
         if (run && !timer.IsEnabled) timer.Start();
         if (!run && timer.IsEnabled) timer.Stop();
     }
@@ -71,7 +77,7 @@ public sealed class BackdropView : FrameworkElement
 }
 
 /// <summary>Paper pattern (dots/grid/lines): pans and zooms with world coordinates.</summary>
-public sealed class PatternLayer : FrameworkElement
+public sealed class PatternLayer : Drawn
 {
     string kind = "lines";
     Color color;
@@ -125,7 +131,7 @@ public sealed class PatternLayer : FrameworkElement
 }
 
 /// <summary>Spiral binding on the left edge: holes + metal rings; the rings scroll with the page.</summary>
-public sealed class SpiralLayer : FrameworkElement
+public sealed class SpiralLayer : Drawn
 {
     double oy;
     bool lines;
@@ -145,16 +151,12 @@ public sealed class SpiralLayer : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double h = ActualHeight, S = Seam;
-        metal ??= Frz(new LinearGradientBrush(ring switch
-        {
-            "brass" => new GradientStopCollection { new(U.Col("#FBE7AE"), 0), new(U.Col("#D2AA57"), 0.45), new(U.Col("#7A5A26"), 1) },
-            "gold" => new GradientStopCollection { new(U.Col("#FFF4C7"), 0), new(U.Col("#E7BC52"), 0.45), new(U.Col("#87601A"), 1) },
-            _ => new GradientStopCollection { new(U.Col("#FFFFFF"), 0), new(U.Col("#BFC5CE"), 0.45), new(U.Col("#5E646D"), 1) }
-        }, new Point(0, 0), new Point(0, 1)));
-        hole ??= Frz(new SolidColorBrush(Color.FromArgb(210, 20, 18, 24)));
-        back ??= Frz(new SolidColorBrush(Color.FromArgb(70, 0, 0, 0)));
-        shine ??= Frz(new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)));
-        gutter ??= Frz(new LinearGradientBrush(Color.FromArgb(60, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), new Point(0, 0), new Point(1, 0)));
+        var (light, mid, low) = ring switch { "brass" => ("#FBE7AE", "#D2AA57", "#7A5A26"), "gold" => ("#FFF4C7", "#E7BC52", "#87601A"), _ => ("#FFFFFF", "#BFC5CE", "#5E646D") };
+        metal ??= Grad.Linear(new Point(0, 0), new Point(0, 1), false, (U.Col(light), 0), (U.Col(mid), 0.45), (U.Col(low), 1));
+        hole ??= U.B(Color.FromArgb(210, 20, 18, 24));
+        back ??= U.B(Color.FromArgb(70, 0, 0, 0));
+        shine ??= U.B(Color.FromArgb(150, 255, 255, 255));
+        gutter ??= Grad.Linear(Color.FromArgb(60, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 0);
 
         // the part of the page near the binding is lightly shaded (book gutter)
         dc.DrawRectangle(gutter, null, new Rect(S, 0, 26, h));
@@ -191,5 +193,4 @@ public sealed class SpiralLayer : FrameworkElement
         }
     }
 
-    static Brush Frz(Brush b) { b.Freeze(); return b; }
 }

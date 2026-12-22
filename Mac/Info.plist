@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>Creaps.Scrapbook</string>
+  <key>CFBundleName</key><string>Scrapbook</string>
+  <key>CFBundleDisplayName</key><string>Scrapbook</string>
+  <key>CFBundleExecutable</key><string>Scrapbook</string>
+  <key>CFBundleIconFile</key><string>Scrapbook</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string></array>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Onur AVCI</string>
+  <!-- shown when macOS asks for permission; the Turkish texts are written to tr.lproj by package.sh -->
+  <key>NSMicrophoneUsageDescription</key><string>Scrapbook records voice notes with the microphone when you press Record.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Your notebook is kept in Documents/Scrapbook.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Scrapbook opens the files you put on a page from your desktop.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Scrapbook opens the files you put on a page from your Downloads folder.</string>
+  <!-- the link preview also shows pages that have no https -->
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
+</dict></plist>

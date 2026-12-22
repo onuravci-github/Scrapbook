@@ -50,9 +50,14 @@ public sealed partial class MainWindow
     /// <summary>A ready-made feedback mail: the mail app if there is one, otherwise Gmail in the browser.</summary>
     public void SendFeedback()
     {
+#if MAC   // every Mac has a mail app; the draft names the macOS version instead of Windows
+        var url = CreapsLinks.FeedbackMailto(AppPaths.Name, AppVersion, TurkishUi)
+            .Replace(Uri.EscapeDataString("Windows:   " + CreapsLinks.WindowsText()), Uri.EscapeDataString("macOS:     " + Environment.OSVersion.Version));
+#else
         var url = CreapsLinks.HasMailApp()
             ? CreapsLinks.FeedbackMailto(AppPaths.Name, AppVersion, TurkishUi)
             : CreapsLinks.FeedbackGmailUrl(AppPaths.Name, AppVersion, TurkishUi);
+#endif
         if (!CreapsLinks.OpenUrl(url)) Toast(Loc.T("creaps.feedbackFailed"));
     }
 
@@ -84,6 +89,9 @@ public sealed partial class MainWindow
             return b;
         }
 
+#if MAC
+        if (HubInstalled) Row("hub", Loc.T("creaps.openHub"), Loc.T("creaps.hubHint")).Click += (s, e) => { close(); OpenHub(); };
+#else
         // ---- Creaps Hub: open, or install (busy while downloading)
         var hub = Row("hub", "", Loc.T("creaps.hubHint"));
         void SyncHub()
@@ -101,6 +109,7 @@ public sealed partial class MainWindow
             if (CreapsLinks.HubInstalled) close();
             HubClicked();
         };
+#endif
 
         // ---- feedback mail
         var fb = Row("mail", Loc.T("creaps.feedback"), Loc.T("creaps.feedbackHint"));
@@ -128,18 +137,16 @@ public sealed partial class MainWindow
         var face = new Border
         {
             CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 6, 14, 6),
-            Background = new LinearGradientBrush(U.Col("#FFE6B0"), U.Col("#FFC97A"), 90),
+            Background = Grad.Linear(U.Col("#FFE6B0"), U.Col("#FFC97A"), 90),
             BorderBrush = Pal.Br("#33A8641E"), BorderThickness = new Thickness(1),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { cup, text, heart } }
         };
-        var tpl = new ControlTemplate(typeof(Button));
-        var root = new FrameworkElementFactory(typeof(ContentPresenter));
-        tpl.VisualTree = root;
-        var b = new Button
-        {
-            Template = tpl, Content = face, Cursor = Cursors.Hand, Focusable = false, HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(8, 8, 0, 2), ToolTip = Loc.T("creaps.coffeeHint")
-        };
+        var b = new Button { Content = face, Cursor = Cursors.Hand, Focusable = false, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 8, 0, 2), ToolTip = Loc.T("creaps.coffeeHint") };
+#if MAC
+        b.Style = U.S("PlainBtn");
+#else
+        b.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+#endif
         b.MouseEnter += (s, e) => face.Opacity = 0.9;
         b.MouseLeave += (s, e) => face.Opacity = 1;
         return b;

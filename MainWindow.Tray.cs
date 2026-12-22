@@ -1,12 +1,16 @@
+#if !MAC
 using Microsoft.Win32;
 using WF = System.Windows.Forms;
+#endif
 
 namespace Scrapbook;
 
-/// <summary>Tray icon, background reminders, starting with Windows.</summary>
+/// <summary>Tray icon, background reminders, starting with Windows. The Mac's own parts (menu bar icon, login item): Mac\MainWindow.Mac.cs.</summary>
 public sealed partial class MainWindow
 {
+#if !MAC
     WF.NotifyIcon tray;
+#endif
     System.Windows.Threading.DispatcherTimer alarmTimer;
     public bool ReallyQuit;
     public bool StartHidden;
@@ -19,6 +23,9 @@ public sealed partial class MainWindow
         alarmTimer.Start();
         Dispatcher.BeginInvoke(CheckAlarms, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (TestMode.Active) return;
+#if MAC
+        BuildTray();
+#else
         tray = new WF.NotifyIcon { Text = Loc.T("app.name"), Visible = true };
         try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath); } catch { }
         tray.DoubleClick += (s, e) => ShowFromTray();
@@ -35,6 +42,7 @@ public sealed partial class MainWindow
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add(Loc.T("tray.quit"), null, (s, e) => Quit());
         tray.ContextMenuStrip = menu;
+#endif
         ApplyAutoStart();
         if (StartHidden) Dispatcher.BeginInvoke(async () => { await Task.Delay(3000); if (!IsVisible) Native.TrimMemory(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         ContentRendered += (s, e) =>
@@ -45,6 +53,7 @@ public sealed partial class MainWindow
         };
     }
 
+#if !MAC
     sealed class TrayColors : WF.ProfessionalColorTable
     {
         static readonly System.Drawing.Color Bg = System.Drawing.Color.FromArgb(36, 40, 51), Hi = System.Drawing.Color.FromArgb(53, 62, 82);
@@ -60,9 +69,13 @@ public sealed partial class MainWindow
         public override System.Drawing.Color ImageMarginGradientMiddle => Bg;
         public override System.Drawing.Color ImageMarginGradientEnd => Bg;
     }
+#endif
 
     public void ShowFromTray()
     {
+#if MAC
+        KeepShown();
+#endif
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = Cfg.Max ? WindowState.Maximized : WindowState.Normal;
         Activate();
@@ -134,7 +147,7 @@ public sealed partial class MainWindow
         alarmTimer?.Stop();
         AlarmToast.CloseAll();
         UpdateToast.CloseCurrent();
-        if (tray != null) { tray.Visible = false; tray.Dispose(); tray = null; }
+        if (tray != null) { HideTray(); tray.Dispose(); tray = null; }
     }
 
     // =============================================================== reminders
@@ -184,6 +197,9 @@ public sealed partial class MainWindow
     /// <summary>Hook used by tests: close the preview (releases WebView2).</summary>
     public void ClosePreviewPublic() => ClosePreview();
 
+#if !MAC
+    void HideTray() => tray.Visible = false;
+
     // =============================================================== start with Windows
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -206,4 +222,5 @@ public sealed partial class MainWindow
         }
         catch (Exception e) { Store.Log("autostart entry: " + e.Message); }
     }
+#endif
 }

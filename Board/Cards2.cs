@@ -2,6 +2,7 @@ using System.Windows.Documents;
 using SPath = System.Windows.Shapes.Path;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
@@ -74,7 +75,7 @@ public sealed class ListCard : CardView
 
     static T Up<T>(DependencyObject d) where T : DependencyObject
     {
-        while (d != null && d is not CardView) { if (d is T t) return t; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d); }
+        while (d != null && d is not CardView) { if (d is T t) return t; d = U.Up(d); }
         return null;
     }
 
@@ -279,10 +280,10 @@ public sealed class ListCard : CardView
             for (int i = 0; i < rows.Children.Count; i++)
             {
                 var r = (FrameworkElement)rows.Children[i];
-                var p = B.World.TranslatePoint(w, r);
+                var p = U.Map(B.World, w, r);
                 if (p.Y >= -2 && p.Y <= r.ActualHeight + 2) { target = i; break; }
             }
-            var tp = B.World.TranslatePoint(w, title);
+            var tp = U.Map(B.World, w, title);
             if (target < 0 && tp.Y < title.ActualHeight + 4 && tp.Y > -6) { title.Focus(); Keyboard.Focus(title); title.CaretIndex = title.Text.Length; return; }
         }
         if (It.Entries.Count == 0) { AddRow(0, ""); return; }
@@ -494,7 +495,7 @@ public sealed class ImageCard : CardView
 
 // =====================================================================================
 /// <summary>Waveform + progress (click to seek).</summary>
-public sealed class Wave : FrameworkElement
+public sealed class Wave : Drawn
 {
     public float[] Peaks;
     public double Progress;   // 0..1
@@ -570,7 +571,11 @@ public sealed class AudioCard : CardView
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var top = new DockPanel();
         play = new Button { Width = 40, Height = 40, Cursor = Cursors.Hand, Focusable = false, Margin = new Thickness(0, 0, 10, 0) };
+#if MAC
+        play.Style = U.S("RoundBtn");
+#else
         play.Template = RoundTemplate();
+#endif
         play.Click += (s, e) => Toggle();
         DockPanel.SetDock(play, Dock.Left);
         top.Children.Add(play);
@@ -629,6 +634,7 @@ public sealed class AudioCard : CardView
         tick.Tick += (s, e) => UpdateState();
     }
 
+#if !MAC
     ControlTemplate RoundTemplate()
     {
         var t = new ControlTemplate(typeof(Button));
@@ -642,10 +648,11 @@ public sealed class AudioCard : CardView
         t.VisualTree = f;
         return t;
     }
+#endif
 
     public override bool IsInteractive(DependencyObject src)
     {
-        for (var d = src; d != null && d != this; d = VisualTreeHelper.GetParent(d))
+        for (var d = src; d != null && d != this; d = U.Up(d))
             if (d == play || d == wave || d == speed || d == vol || d == muteBtn) return true;
         return false;
     }
@@ -741,6 +748,10 @@ public sealed class AudioCard : CardView
         catch (Exception ex)
         {
             rec = null;
+#if MAC
+            if (Recorder.PermissionDenied) B.Host?.Toast(ex.Message, Loc.T("mac.openPrivacy"), Recorder.OpenPrivacySettings);
+            else
+#endif
             B.Host?.Toast(Loc.F("card.micFailed", ex.Message));
             B.DeleteCards(new[] { this }, toTrash: false);
             return;
@@ -1042,7 +1053,7 @@ public sealed class VideoCard : CardView
         playBtn.MouseLeftButtonDown += (s, e) => { e.Handled = true; Toggle(); };
         g.Children.Add(playBtn);
         dur = new TextBlock { Foreground = Brushes.White, FontSize = 12, Margin = new Thickness(0, 0, 10, 12), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, FontWeight = FontWeights.SemiBold };
-        dur.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.9 };
+        dur.Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.9 };
         g.Children.Add(dur);
         bar = new Border { Height = 4, VerticalAlignment = VerticalAlignment.Bottom, Background = Pal.Br("#44FFFFFF"), Cursor = Cursors.Hand };
         fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Background = Pal.Br("#F0B54A") };
@@ -1062,7 +1073,7 @@ public sealed class VideoCard : CardView
 
     public override bool IsInteractive(DependencyObject src)
     {
-        for (var d = src; d != null && d != this; d = VisualTreeHelper.GetParent(d)) if (d == playBtn || d == bar) return true;
+        for (var d = src; d != null && d != this; d = U.Up(d)) if (d == playBtn || d == bar) return true;
         return false;
     }
 
@@ -1145,7 +1156,7 @@ public sealed class InkCard : CardView
         {
             var geo = Geo(s);
             var col = U.Col(s.C);
-            if (s.Hl) col.A = 110;
+            if (s.Hl) col = Color.FromArgb(110, col.R, col.G, col.B);
             var vis = new SPath { Data = geo, Stroke = new SolidColorBrush(col), StrokeThickness = s.Wd, StrokeStartLineCap = s.Hl ? PenLineCap.Flat : PenLineCap.Round, StrokeEndLineCap = s.Hl ? PenLineCap.Flat : PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
             var hit = new SPath { Data = geo, Stroke = Brushes.Transparent, StrokeThickness = Math.Max(14, s.Wd + 10), Tag = s };
             cv.Children.Add(hit);

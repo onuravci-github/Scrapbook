@@ -48,7 +48,7 @@ public sealed partial class BoardView : Grid
     {
         ClipToBounds = true;
         Focusable = true;
-        FocusVisualStyle = null;
+        this.FocusVisualStyle = null;
         AllowDrop = true;
         Background = Brushes.Transparent;
         World.RenderTransform = xf;
@@ -60,13 +60,16 @@ public sealed partial class BoardView : Grid
         Children.Add(ui);
         BuildUi();
         SizeChanged += (s, e) => { UpdateOverlay(); minimap?.InvalidateVisual(); };
-        PreviewMouseDown += OnPreviewDown;
-        PreviewMouseMove += OnMove;
-        PreviewMouseUp += OnUp;
-        PreviewMouseWheel += OnWheel;
-        LostMouseCapture += (s, e) => { if (mode != Mode.None && Mouse.Captured == null) CancelGesture(); };
-        DragOver += OnDragOver;
-        Drop += OnDrop;
+        this.PreviewMouseDown += OnPreviewDown;
+        this.PreviewMouseMove += OnMove;
+        this.PreviewMouseUp += OnUp;
+        this.PreviewMouseWheel += OnWheel;
+        this.LostMouseCapture += (s, e) => { if (mode != Mode.None && Mouse.Captured == null) CancelGesture(); };
+#if MAC
+        PointerTouchPadGestureMagnify += (s, e) => { ZoomAt(e.GetPosition(this), Math.Max(0.2, 1 + e.Delta.X)); e.Handled = true; };   // two fingers apart
+#endif
+        this.DragOver += OnDragOver;
+        this.Drop += OnDrop;
         KeyDown += OnKeyDown;
         KeyUp += (s, e) => { if (e.Key == Key.Space) { spaceDown = false; UpdateCursor(); } };
     }
@@ -344,7 +347,7 @@ public sealed partial class BoardView : Grid
 
     bool InUi(DependencyObject d)
     {
-        for (; d != null; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        for (; d != null; d = U.Up(d))
         {
             if (d == ui) return true;
             if (d == overlay) return true;
@@ -355,7 +358,7 @@ public sealed partial class BoardView : Grid
 
     CardView CardFrom(DependencyObject d)
     {
-        for (; d != null && d != World; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        for (; d != null && d != World; d = U.Up(d))
             if (d is CardView c) return c;
         return null;
     }
@@ -572,8 +575,12 @@ public sealed partial class BoardView : Grid
         bool zoom = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         if (Host?.WheelZooms == true) zoom = !zoom;
         if (zoom) { ZoomAt(sp, Math.Pow(1.0015, e.Delta)); return; }
+#if MAC
+        SetView(Z, OX + e.PanX, OY + e.PanY);   // two fingers move the page in every direction
+#else
         if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) SetView(Z, OX + e.Delta * 0.8, OY);
         else SetView(Z, OX, OY + e.Delta * 0.8);
+#endif
     }
 
     // =============================================================== dragging + snapping

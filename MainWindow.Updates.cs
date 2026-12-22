@@ -5,11 +5,13 @@ namespace Scrapbook;
 /// <summary>
 /// In-app updates (Creaps Installer): automatic daily check, "Check for updates" in Settings and the update notification.
 /// Only for an installed copy (CreapsSetup.exe next to the exe); dev builds (App\) have no update UI.
-/// Downloading, verifying and installing is done by CreapsSetup.exe.
+/// Downloading, verifying and installing is done by CreapsSetup.exe (on a Mac by Mac\Platform\MacUpdate.cs).
 /// </summary>
 public sealed partial class MainWindow
 {
+#if !MAC
     InstalledApp updApp;
+#endif
     bool updBusy;
     System.Windows.Threading.DispatcherTimer updTimer;
 
@@ -23,7 +25,11 @@ public sealed partial class MainWindow
     }
 
     /// <summary>True for an installed copy; the update button and setting are shown only then.</summary>
+#if MAC
+    public bool UpdatesAvailable => MacUpdate.CanUpdate;
+#else
     public bool UpdatesAvailable => updApp != null;
+#endif
 
     void InitUpdates()
     {
@@ -32,9 +38,14 @@ public sealed partial class MainWindow
         var api = Environment.GetEnvironmentVariable("CREAPS_GITHUB_API");
         if (!string.IsNullOrEmpty(api)) { UpdateCheck.ApiBase = api; UpdateCheck.DownloadBase = api; }
 #endif
+#if MAC
+        MacUpdate.Quit = Quit;
+        TellFailedUpdate();
+#else
         updApp = UpdateCheck.FindInstalled(AppContext.BaseDirectory);
-        if (updApp == null || TestMode.Active) return;
-        Store.Log("installed " + updApp.Name + " " + updApp.Version + ", update repo " + updApp.UpdateRepo);
+        if (updApp != null) Store.Log("installed " + updApp.Name + " " + updApp.Version + ", update repo " + updApp.UpdateRepo);
+#endif
+        if (!UpdatesAvailable || TestMode.Active) return;
         // a few seconds after start, then hourly (the app can run in the tray for days): at most one check per 24 h
         updTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         updTimer.Tick += (s, e) =>
@@ -48,12 +59,16 @@ public sealed partial class MainWindow
     /// <summary>Asks GitHub for the latest release on a background thread. Manual checks always answer; automatic ones stay quiet unless there is an update.</summary>
     public async void CheckForUpdates(bool manual)
     {
-        if (updApp == null || updBusy) return;
+        if (!UpdatesAvailable || updBusy) return;
         updBusy = true;
         try
         {
+#if MAC
+            var info = await MacUpdate.Check();
+#else
             var app = updApp;
             var info = await Task.Run(() => UpdateCheck.CheckLatest(app));
+#endif
             Store.Log("update check (" + (manual ? "manual" : "auto") + "): " + info.Status + " - " + info.Message);
             Cfg.LastUpdateCheckUtc = DateTime.UtcNow;
             Cfg.Save();
@@ -80,7 +95,11 @@ public sealed partial class MainWindow
         t.UpdateClicked += () =>
         {
             Store.Log("update to " + info.Version + " requested");
+#if MAC
+            InstallUpdate(info);
+#else
             if (!UpdateCheck.LaunchUpdate(updApp, info.Version, true)) Toast(Loc.T("update.failed"));
+#endif
         };
         t.SkipClicked += () => { Cfg.SkippedVersion = info.Version; Cfg.Save(); };
         LastUpdateShown = info.Version;

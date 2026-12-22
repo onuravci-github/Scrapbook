@@ -76,6 +76,13 @@ public static class Stickers
         return p;
     }
     static Geometry Frz(Geometry g) { g.Freeze(); return g; }
+    /// <summary>A combined shape as one outline.</summary>
+    static Geometry Flat(Geometry g) =>
+#if MAC
+        g;
+#else
+        Frz(g.GetFlattenedPathGeometry(0.05, ToleranceType.Absolute));
+#endif
     static Geometry G(string data) => Frz(Geometry.Parse(data));
     static Point Pt(double x, double y) => new(x, y);
 
@@ -108,8 +115,7 @@ public static class Stickers
     /// <summary>White sticker disc with a soft edge; inner pastel disc for the Creaps stickers.</summary>
     static void Base(DrawingContext dc, string inner)
     {
-        var white = new RadialGradientBrush(Colors.White, U.Col("#F7F5F1")) { GradientOrigin = new Point(0.42, 0.36), Center = new Point(0.5, 0.5), RadiusX = 0.55, RadiusY = 0.55 };
-        white.Freeze();
+        var white = Grad.Radial(new Point(0.5, 0.5), new Point(0.42, 0.36), 0.55, (Colors.White, 0), (U.Col("#F7F5F1"), 1));
         // white die-cut ring with a soft grey outer edge (separates it from cream or white paper)
         dc.DrawEllipse(white, P("#4D6B6258", 1.1), Pt(50, 50), 48.5, 48.5);
         if (inner != null)
@@ -189,14 +195,14 @@ public static class Stickers
             var e = new EllipseGeometry(Pt(x, y), r, r);
             acc = acc == null ? e : new CombinedGeometry(GeometryCombineMode.Union, acc, e);
         }
-        return Frz(acc.GetFlattenedPathGeometry(0.05, ToleranceType.Absolute));
+        return Flat(acc);
     }
 
     static Geometry Cloud(double cx, double cy, double k)
     {
         var bumps = Blobs((cx - 13 * k, cy + 2 * k, 9 * k), (cx - 2 * k, cy - 5 * k, 12 * k), (cx + 11 * k, cy + 1 * k, 9.5 * k), (cx + 3 * k, cy + 5 * k, 8 * k), (cx - 8 * k, cy + 6 * k, 7 * k));
         var flat = new RectangleGeometry(new Rect(cx - 20 * k, cy + 1 * k, 40 * k, 10 * k), 5 * k, 5 * k);
-        return Frz(new CombinedGeometry(GeometryCombineMode.Union, bumps, flat).GetFlattenedPathGeometry(0.05, ToleranceType.Absolute));
+        return Flat(new CombinedGeometry(GeometryCombineMode.Union, bumps, flat));
     }
 
     /// <summary>Art shape with a darker "thickness" below it and an illustration line around both.</summary>
@@ -591,9 +597,9 @@ public static class Stickers
                 }
             case "cactus":
                 {
-                    var plant = Frz(new CombinedGeometry(GeometryCombineMode.Union,
+                    var plant = Flat(new CombinedGeometry(GeometryCombineMode.Union,
                         new CombinedGeometry(GeometryCombineMode.Union, new RectangleGeometry(new Rect(39, 24, 22, 40), 11, 11), G("M41,52 H33 A5,5 0 0 1 28,47 V38 A4,4 0 0 1 36,38 V45 H41 Z")),
-                        G("M59,48 H66 A5,5 0 0 0 71,43 V33 A4,4 0 0 0 63,33 V41 H59 Z")).GetFlattenedPathGeometry(0.05, ToleranceType.Absolute));
+                        G("M59,48 H66 A5,5 0 0 0 71,43 V33 A4,4 0 0 0 63,33 V41 H59 Z")));
                     Shadowed(dc, plant, "#5CC07F", "#3DA866", 1.6, "#24704A");
                     var sp = P("#24704A", 1.2);
                     foreach (var (x, y) in new[] { (44.0, 30.0), (56.0, 33.0), (44.0, 58.0), (31.0, 42.0), (67.0, 37.0), (57.0, 57.0) })
@@ -648,7 +654,7 @@ public static class Stickers
                     dc.Pop();
                     dc.DrawGeometry(null, P("#9C2A56", OL), ball);
                     // the front half of the ring passes over the planet
-                    var front = Frz(new RectangleGeometry(new Rect(0, 52, 100, 48), 0, 0, new RotateTransform(-16, 50, 52)));
+                    var front = Frz(new RectangleGeometry(new Rect(0, 52, 100, 48)) { Transform = new RotateTransform(-16, 50, 52) });
                     dc.PushClip(front);
                     dc.DrawGeometry(null, ringOut, ring); dc.DrawGeometry(null, ringIn, ring);
                     dc.Pop();
@@ -750,11 +756,15 @@ public static class Stickers
                 }
             case "wow":
                 {
-                    var bubble = Frz(new CombinedGeometry(GeometryCombineMode.Union,
-                        new RectangleGeometry(new Rect(19, 29, 62, 36), 16, 16), Geometry.Parse("M34,60 L29,75 L47,63 Z")).GetFlattenedPathGeometry(0.05, ToleranceType.Absolute));
+                    var bubble = Flat(new CombinedGeometry(GeometryCombineMode.Union,
+                        new RectangleGeometry(new Rect(19, 29, 62, 36), 16, 16), Geometry.Parse("M34,60 L29,75 L47,63 Z")));
                     Shadowed(dc, bubble, "#FFFFFF", "#FFE2CF", 2.6, "#B5502A");
+#if MAC
+                    var ft = MacDraw.Heavy("WOW!", 16.5);
+#else
                     var ft = new FormattedText("WOW!", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                         new Typeface(new FontFamily("Segoe UI Black, Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal), 16.5, Brushes.Black, 1.0);
+#endif
                     var tg = ft.BuildGeometry(new Point(0, 0));
                     var tb = tg.Bounds;
                     tg = Frz(tg.Clone());

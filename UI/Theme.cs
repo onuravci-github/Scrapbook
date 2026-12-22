@@ -17,8 +17,13 @@ public sealed class Theme
     public string Ring = "silver";                // spiral ring: silver | brass | gold
     public string Stamp = "#D9534F";              // diary date color
     public string Heading = "plain";              // style for new headings
+#if MAC
+    public FontFamily HandFont => hand ??= MacFonts.Hand(HandName);
+    public FontFamily BodyFont => body ??= MacFonts.Body(BodyName);
+#else
     public FontFamily HandFont => hand ??= new FontFamily(HandName + ", Ink Free, Segoe Print, Segoe UI");
     public FontFamily BodyFont => body ??= new FontFamily(BodyName + ", Segoe UI");
+#endif
     FontFamily hand, body;
 
     // NOTE: Id is stored in user settings, and Bg holds backdrop ids that are stored in notebooks.
@@ -84,9 +89,7 @@ public sealed class Theme
         Current = t;
         var res = Application.Current.Resources;
         foreach (var (k, hex) in t.C) res["C." + k] = U.B(hex);
-        var cov = new LinearGradientBrush(U.Col(t.C["Cover2"]), U.Col(t.C["Cover"]), new Point(0, 0), new Point(0.6, 1));
-        cov.Freeze();
-        res["C.CoverGrad"] = cov;
+        res["C.CoverGrad"] = Grad.Linear(new Point(0, 0), new Point(0.6, 1), false, (U.Col(t.C["Cover2"]), 0), (U.Col(t.C["Cover"]), 1));
         Pal.Reset();
         Changed?.Invoke();
     }

@@ -1,0 +1,631 @@
+#if LOCAL_TESTS
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Creaps.Updates;
+
+namespace Scrapbook.Core
+{
+    using Bitmap = Avalonia.Media.Imaging.Bitmap;
+    using Dispatcher = Avalonia.Threading.Dispatcher;
+    using DispatcherFrame = Avalonia.Threading.DispatcherFrame;
+    using DispatcherPriority = Avalonia.Threading.DispatcherPriority;
+    using DispatcherTimer = Avalonia.Threading.DispatcherTimer;
+    using PixelSize = Avalonia.PixelSize;
+    using WriteableBitmap = Avalonia.Media.Imaging.WriteableBitmap;
+    using WebPane = Scrapbook.UI.WebPane;
+
+    /// <summary>
+    /// Tests of everything in Mac\Platform (only in self-test builds). They need CREAPS_DATA_DIR, never touch the microphone and
+    /// make no sound. <see cref="Run"/> works with any Avalonia setup (headless too); the web page test needs a real window and
+    /// runs with --platformtest=folder, see <see cref="TryRun"/>.
+    /// </summary>
+    public static unsafe class PlatformTests
+    {
+        static readonly bool Mac = OperatingSystem.IsMacOS();
+        static Action<bool, string> ok;
+        static string dir;
+
+        /// <summary>All tests that need no real window. Call it on the UI thread; dir is a folder for test files.</summary>
+        public static void Run(Action<bool, string> check, string folder)
+        {
+            ok = check; dir = Path.GetFullPath(folder);
+            Directory.CreateDirectory(dir);
+            if (!AppPaths.IsTest) { ok(false, "platform: CREAPS_DATA_DIR must be set"); return; }
+            if (Store.Root == null) Store.Init(Path.Combine(dir, "notebook"));
+            Group("layouts", Layouts);
+            Group("wav", Wav);
+            Group("player", () => PlayerStates(AudioInfo.MakeTone(File_("tone.wav"), 1.5, 440)));
+            Group("recording saved", Recording);
+            Group("local key", LocalKey);
+            Group("single instance", Instance);
+            Group("login item", Login);
+            Group("update", Update);
+            if (Mac)
+            {
+                Group("trash", Trash);
+                Group("pictures", Pictures);
+                Group("formats", Formats);
+                Group("video", () => { Video(false); Video(true); });
+                Group("app swap", Swap);
+                Group("system calls", SystemCalls);
+            }
+            else Group("other systems", OtherSystems);
+        }
+
+        static void Group(string name, Action a)
+        {
+            try { a(); }
+            catch (Exception e) { ok(false, "platform: " + name + " threw " + (e as AggregateException)?.InnerException + e); }
+        }
+
+        static void Check(bool good, string name, object info = null) => ok(good, "platform: " + name + (info == null ? "" : "  [" + info + "]"));
+        static string File_(string name) => Path.Combine(dir, name);
+        static bool Throws<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
+
+        [DllImport(ObjC.CoreFoundation)] static extern int CFRunLoopRunInMode(IntPtr mode, double seconds, byte once);
+
+        /// <summary>Lets the app's message loop (and macOS' own) run until the condition holds, at most the given time.</summary>
+        static bool Wait(double seconds, Func<bool> until)
+        {
+            var frame = new DispatcherFrame();
+            var sw = Stopwatch.StartNew();
+            var t = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Normal, (_, _) =>
+            {
+                if (Mac) CFRunLoopRunInMode(ObjC.Const(ObjC.CoreFoundation, "kCFRunLoopDefaultMode"), 0.002, 0);   // AVPlayer reports on the main queue
+                if (until() || sw.Elapsed.TotalSeconds > seconds) frame.Continue = false;
+            });
+            t.Start(); Dispatcher.UIThread.PushFrame(frame); t.Stop();
+            return until();
+        }
+
+        static void Sleep(double seconds) => Wait(seconds, () => false);
+
+        // ---------------------------------------------------------------- everywhere
+
+        static void Layouts()
+        {
+            Check(sizeof(ObjC.CMTime) == 24 && sizeof(ObjC.CGAffineTransform) == 48 && sizeof(ObjC.CGSize) == 16 && sizeof(ObjC.CGRect) == 32, "struct sizes");
+            Check(Math.Abs(ObjC.CMTime.From(12.345).Seconds - 12.345) < 0.001 && default(ObjC.CMTime).Seconds == 0 && new ObjC.CMTime { Value = 5, Scale = 1, Flags = 1 | 16 }.Seconds == 0, "times");
+            // 3×2 picture 1 2 3 / 4 5 6, turned clockwise
+            uint[] src = [1, 2, 3, 4, 5, 6], dst = new uint[6];
+            string Turn(int t) { fixed (uint* s = src, d = dst) VideoPlayer.CopyTurned((byte*)s, 3, 2, 12, (byte*)d, t % 2 == 0 ? 12 : 8, t); return string.Join("", dst); }
+            Check(Turn(0) == "123456" && Turn(1) == "415263" && Turn(2) == "654321" && Turn(3) == "362514", "video pictures are turned", string.Join(" ", Enumerable.Range(0, 4).Select(Turn)));
+        }
+
+        /// <summary>A WAV with the same half-loud square wave in any sample format; extra chunks and the extensible header included.</summary>
+        static string MakeWav(string name, int bits, bool isFloat, int channels, bool odd)
+        {
+            var m = new MemoryStream();
+            using var w = new BinaryWriter(m, Encoding.ASCII, true);
+            const int rate = 8000, frames = 8000;
+            int size = frames * channels * bits / 8;
+            w.Write("RIFF"u8); w.Write(0); w.Write("WAVE"u8);
+            if (odd) { w.Write("LIST"u8); w.Write(3); w.Write(new byte[4]); }   // odd size: one padding byte
+            w.Write("fmt "u8); w.Write(odd ? 40 : 16); w.Write((ushort)(odd ? 0xFFFE : isFloat ? 3 : 1)); w.Write((short)channels); w.Write(rate); w.Write(rate * channels * bits / 8); w.Write((short)(channels * bits / 8)); w.Write((short)bits);
+            if (odd) { w.Write((short)22); w.Write((short)bits); w.Write(0); w.Write((ushort)(isFloat ? 3 : 1)); w.Write(new byte[14]); }
+            w.Write("data"u8); w.Write(odd ? 0 : size);   // 0: like a recording that was cut off
+            for (int i = 0; i < frames; i++)
+                for (int c = 0; c < channels; c++)
+                {
+                    double v = i < frames / 2 ? 0.25 : -0.5;
+                    if (isFloat) { if (bits == 32) w.Write((float)v); else w.Write(v); }
+                    else if (bits == 8) w.Write((byte)(128 + v * 128));
+                    else { long x = (long)(v * (1L << (bits - 1))); for (int b = 0; b < bits / 8; b++) w.Write((byte)(x >> (8 * b))); }
+                }
+            File.WriteAllBytes(File_(name), m.ToArray());
+            return File_(name);
+        }
+
+        static void Wav()
+        {
+            foreach (var (bits, fl) in new[] { (8, false), (16, false), (24, false), (32, false), (32, true), (64, true) })
+                foreach (var odd in new[] { false, true })
+                {
+                    var (d, p) = AudioInfo.Analyze(MakeWav("f.wav", bits, fl, odd ? 2 : 1, odd), 10);
+                    float half = (float)Math.Round(Math.Pow(0.5, 0.7), 3);
+                    Check(d == 1 && p.Take(5).All(x => Math.Abs(x - half) < 0.01) && p.Skip(5).All(x => x == 1), $"wav {bits} bit{(fl ? " float" : "")}{(odd ? " stereo, extensible, no size" : "")}", d + ": " + string.Join(" ", p));
+                }
+            var tone = AudioInfo.MakeTone(File_("tone.wav"), 1.5, 440);
+            var (dur, peaks) = AudioInfo.Analyze(tone);
+            Check(Math.Abs(dur - 1.5) < 0.001 && peaks.Length == 160 && peaks.Max() == 1 && peaks[0] < 0.5 && peaks.All(x => x >= 0), "tone analysis", dur);
+            Check(new FileInfo(tone).Length == 44 + 66150 * 2, "tone file size", new FileInfo(tone).Length);
+            File.WriteAllBytes(File_("empty.wav"), []);
+            File.WriteAllText(File_("text.ogg"), "this is not a sound");
+            Check(Throws<NotSupportedException>(() => AudioInfo.Analyze(File_("text.ogg"))) && Throws<NotSupportedException>(() => AudioInfo.Analyze(File_("empty.wav"))), "not a sound: clear exception");
+            Check(Throws<FileNotFoundException>(() => AudioInfo.Analyze(File_("missing.wav"))), "missing file: clear exception");
+        }
+
+        [DllImport("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")]
+        static extern int AudioObjectGetPropertyData(uint obj, uint* address, uint qualifierSize, IntPtr qualifier, uint* size, uint* data);
+
+        /// <summary>Is there anything to play on? (A build Mac may have no sound device: AVAudioPlayer's clock then stands still.)</summary>
+        static bool HasOutput()
+        {
+            if (!Mac) return true;
+            uint* address = stackalloc uint[] { 0x644F7574 /* dOut */, 0x676C6F62 /* glob */, 0 };
+            uint size = 4, device = 0;
+            return AudioObjectGetPropertyData(1, address, 0, IntPtr.Zero, &size, &device) == 0 && device != 0;
+        }
+
+        static void PlayerStates(string file)
+        {
+            var ext = Path.GetExtension(file);
+            if (!HasOutput()) { Check(true, "player" + ext + ": skipped, this Mac has no sound output"); return; }
+            int changed = 0;
+            void On() => changed++;
+            Player.Changed += On;
+            try
+            {
+                Player.Speed = 1;
+                Player.Play("a", file, -1, 0);
+                Check(Player.IsPlaying("a") && !Player.IsPlaying("b") && Player.CurrentId == "a" && changed > 0, "player" + ext + ": starts");
+                Check(Math.Abs(Player.Length - 1.5) < 0.12, "player" + ext + ": length", Player.Length);
+                bool moved = Wait(3, () => Player.Position > 0.3);
+                Check(moved && Player.Position < 1.4, "player" + ext + ": position moves", Player.Position);
+                Player.Pause();
+                var at = Player.Position; Sleep(0.25);
+                Check(!Player.IsPlaying("a") && Player.CurrentId == "a" && Math.Abs(Player.Position - at) < 0.05, "player" + ext + ": pause holds the position", at + " " + Player.Position);
+                Player.Seek(1.0);
+                Check(Math.Abs(Player.Position - 1.0) < 0.05, "player" + ext + ": seek", Player.Position);
+                Player.SetVolume("a", 0);
+                Player.Speed = 2;
+                changed = 0;
+                Player.Play("a", file, -1, 0);
+                changed = 0;
+                Check(Wait(3, () => !Player.IsPlaying("a") && changed > 0) && Player.CurrentId == "a" && Player.Position < 0.05, "player" + ext + ": end is reported and rewound", Player.Position);
+                Player.Speed = 1;
+                Player.Play("b", file, 0.5, 0);
+                Check(Player.IsPlaying("b") && !Player.IsPlaying("a") && Player.Position >= 0.45, "player" + ext + ": only one sound at a time", Player.Position);
+                Player.Stop();
+                Check(Player.CurrentId == null && !Player.IsPlaying("b") && Player.Position == 0 && Player.Length == 0, "player" + ext + ": stop");
+                Check(Throws<FileNotFoundException>(() => Player.Play("c", File_("missing.wav"), -1, 0)) && Player.CurrentId == null, "player" + ext + ": missing file");
+            }
+            finally { Player.Changed -= On; Player.Speed = 1; Player.Stop(); }
+        }
+
+        static void Recording()
+        {
+            var wav = AudioInfo.MakeTone(File_("rec.wav"), 2, 330);
+            var before = AudioInfo.Analyze(wav, 40).peaks;
+            var (name, d) = Recorder.Finish(wav);
+            var file = Store.MediaPath(name);
+            Check(!File.Exists(wav) && File.Exists(file) && Math.Abs(d - 2) < 0.001 && name.EndsWith(Mac ? ".m4a" : ".wav"), "recording lands in the media folder", name);
+            var (d2, after) = AudioInfo.Analyze(file, 40);
+            Check(Math.Abs(d2 - 2) < 0.1 && before.Zip(after, (x, y) => Math.Abs(x - y)).Average() < 0.08, "recording keeps length and waveform", d2 + ", difference " + before.Zip(after, (x, y) => Math.Abs(x - y)).Average());
+            if (Mac)
+            {
+                var head = File.ReadAllBytes(file).AsSpan(4, 8).ToArray();
+                Check(Encoding.ASCII.GetString(head).StartsWith("ftypM4A"), "recording is an m4a file", Encoding.ASCII.GetString(head));
+                var m4a = File_("tone.m4a");
+                Recorder.ToM4a(AudioInfo.MakeTone(File_("tone2.wav"), 1.5, 440), m4a);
+                PlayerStates(m4a);
+            }
+        }
+
+        static void LocalKey()
+        {
+            Dpapi.ForgetTestKey();
+            var secret = RandomNumberGenerator.GetBytes(32);
+            Check(Throws<CryptographicException>(() => Dpapi.Unprotect(new byte[60], "a")) && Throws<CryptographicException>(() => Dpapi.Unprotect([1, .. new byte[40]], "a")), "no key yet: refused, not created");
+            var box = Dpapi.Protect(secret, "a");
+            Check(box.Length == 61 && box[0] == 1 && !box.AsSpan(29).SequenceEqual(secret) && Dpapi.Unprotect(box, "a").AsSpan().SequenceEqual(secret), "round trip");
+            Dpapi.Forget();   // read again from the Keychain (or the test file)
+            Check(Dpapi.Unprotect(box, "a").AsSpan().SequenceEqual(secret), "round trip with the stored key");
+            Check(!Dpapi.Protect(secret, "a").AsSpan().SequenceEqual(box), "never the same twice");
+            Check(Throws<CryptographicException>(() => Dpapi.Unprotect(box, "b")), "other purpose: refused");
+            var bad = (byte[])box.Clone(); bad[^1] ^= 1;
+            Check(Throws<CryptographicException>(() => Dpapi.Unprotect(bad, "a")) && Throws<CryptographicException>(() => Dpapi.Unprotect(box[..20], "a")), "changed or cut data: refused");
+            Check(Dpapi.Unprotect(Dpapi.Protect([], "x"), "x").Length == 0, "empty data");
+            Dpapi.ForgetTestKey();
+            Check(Throws<CryptographicException>(() => Dpapi.Unprotect(box, "a")), "key gone: refused");
+            Dpapi.Protect(secret, "a");
+            Check(Throws<CryptographicException>(() => Dpapi.Unprotect(box, "a")), "new key doesn't open old data");
+            Dpapi.ForgetTestKey();
+        }
+
+        static void Instance()
+        {
+            foreach (var id in new[] { AppPaths.InstanceName + ".t", AppPaths.InstanceName + "." + new string('x', 90) })
+            {
+                int woke = 0, quits = 0;
+                var kind = id.Length > 80 ? " (long path)" : "";
+                Check(SingleInstance.TryBecomeFirst(id, () => woke++, () => quits++), "first copy" + kind);
+                Check(!SingleInstance.TryBecomeFirst(id, null, null), "second copy is refused" + kind);
+                SingleInstance.Signal(id, false); SpinWait.SpinUntil(() => woke == 1, 3000);
+                SingleInstance.Signal(id, false); SpinWait.SpinUntil(() => woke == 2, 3000);
+                SingleInstance.Signal(id, true); SpinWait.SpinUntil(() => quits == 1, 3000);
+                Check(woke == 2 && quits == 1, "signals arrive" + kind, woke + " " + quits);
+                SingleInstance.Release(id);
+                var sw = Stopwatch.StartNew();
+                SingleInstance.Signal(id, true);
+                Check(sw.ElapsedMilliseconds < 1500, "nobody there: quit returns at once" + kind, sw.ElapsedMilliseconds + " ms");
+                // what a crash leaves behind: a lock file nobody holds and a socket nobody listens on
+                File.WriteAllText(Path.Combine(AppPaths.Data, id + ".lock"), "");
+                using (var dead = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)) dead.Bind(new UnixDomainSocketEndPoint(SingleInstance.SocketFile(id)));
+                Check(SingleInstance.TryBecomeFirst(id, () => woke++, null), "starts after a crash" + kind);
+                SingleInstance.Signal(id, false);
+                Check(SpinWait.SpinUntil(() => woke == 3, 3000), "listens after a crash" + kind);
+                SingleInstance.Release(id);
+            }
+        }
+
+        static void Login()
+        {
+            if (!Mac) Check(!LoginItem.Set(true) && !LoginItem.On && !LoginItem.Installed, "login item does nothing on other systems");
+            else Check(!LoginItem.Set(true) && !LoginItem.On, "login item is not touched in tests");
+            LoginItem.TestFolder = File_("Launch & Agents");
+            try
+            {
+                Check(LoginItem.Set(true) && LoginItem.On, "login item written");
+                var file = Path.Combine(LoginItem.TestFolder, AppPaths.Id + ".plist");
+                var x = System.Xml.Linq.XDocument.Parse(File.ReadAllText(file).Replace("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">", ""));
+                var strings = x.Descendants("string").Select(s => s.Value).ToList();
+                Check(strings.SequenceEqual([AppPaths.Id, "/usr/bin/open", "-g", "-a", Environment.ProcessPath, "--args", "--tray", AppPaths.Id]), "login item content", string.Join(" | ", strings));
+                if (Mac) Check(Native.Tool("/usr/bin/plutil", 5000, "-lint", file).exit == 0, "login item passes plutil");
+                Check(LoginItem.Set(true) && LoginItem.Set(false) && !LoginItem.On && !File.Exists(file) && LoginItem.Set(false), "login item removed");
+            }
+            finally { LoginItem.TestFolder = null; }
+        }
+
+        /// <summary>A tiny web server on this computer that plays GitHub.</summary>
+        sealed class FakeGitHub : IDisposable
+        {
+            readonly TcpListener l = new(IPAddress.Loopback, 0);
+            public readonly Dictionary<string, byte[]> Files = new();
+            public string Url => "http://127.0.0.1:" + ((IPEndPoint)l.LocalEndpoint).Port;
+            public FakeGitHub() { l.Start(); new Thread(Serve) { IsBackground = true }.Start(); }
+            void Serve()
+            {
+                try
+                {
+                    while (true)
+                    {
+                        using var c = l.AcceptTcpClient();
+                        using var s = c.GetStream();
+                        var r = new StreamReader(s, Encoding.ASCII, false, 1024, true);
+                        var path = (r.ReadLine() ?? "").Split(' ').ElementAtOrDefault(1) ?? "";
+                        while (!string.IsNullOrEmpty(r.ReadLine())) { }
+                        bool found = Files.TryGetValue(path, out var body);
+                        body ??= [];
+                        s.Write(Encoding.ASCII.GetBytes($"HTTP/1.1 {(found ? "200 OK" : "404 Not Found")}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
+                        s.Write(body);
+                    }
+                }
+                catch (Exception e) when (e is SocketException or ObjectDisposedException or IOException) { }
+            }
+            public void Dispose() => l.Stop();
+        }
+
+        static T Get<T>(Task<T> t) { Wait(20, () => t.IsCompleted); return t.GetAwaiter().GetResult(); }
+
+        static void Update()
+        {
+            Check(!MacUpdate.CanUpdate && System.Text.RegularExpressions.Regex.IsMatch(MacUpdate.Version, @"^\d+\.\d+\.\d+$"), "a test build is never updated", MacUpdate.Version);
+            string api = UpdateCheck.ApiBase, down = UpdateCheck.DownloadBase;
+            using var hub = new FakeGitHub();
+            UpdateCheck.ApiBase = UpdateCheck.DownloadBase = hub.Url;
+            try
+            {
+                const string latest = "/repos/onuravci-github/Scrapbook/releases/latest", files = "/onuravci-github/Scrapbook/releases/download/v9.1.0/", zip = "Scrapbook-9.1.0-Mac-arm64.zip";
+                void Release(string baseUrl, params string[] names) => hub.Files[latest] = Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    tag_name = "v9.1.0", name = "Scrapbook 9.1.0", body = "New things\r\n\r\n## Türkçe\r\nYeni şeyler\r\n",
+                    assets = names.Select(n => new { name = n, size = 5, browser_download_url = baseUrl + files + n }).ToArray(),
+                }));
+                UpdateInfo Ask(string version, string arch = "arm64") => Get(MacUpdate.Check(version, arch));
+
+                Check(Ask("0.0.1").Status == UpdateStatus.NotFound, "no release");
+                Release(hub.Url, "Scrapbook-9.1.0-Setup.exe", zip, zip + ".sha256");
+                var i = Ask("0.0.1");
+                Check(i.Status == UpdateStatus.Available && i.Version == "9.1.0" && i.SetupName == zip && i.SetupUrl == hub.Url + files + zip && i.Notes("en") == "New things" && i.Notes("tr") == "Yeni şeyler", "newer version found", i.Message);
+                Check(Ask("9.1.0").Status == UpdateStatus.UpToDate && Ask("10.0").Status == UpdateStatus.UpToDate, "same or older: up to date");
+                Check(Ask("0.0.1", "x64").Status == UpdateStatus.UpToDate, "no file for this Mac: not offered");
+                Release("https://example.com", zip, zip + ".sha256");
+                Check(Ask("0.0.1").Status == UpdateStatus.Failed, "foreign download address refused");
+                hub.Files[latest] = "{"u8.ToArray();
+                Check(Ask("0.0.1").Status == UpdateStatus.Failed, "broken answer");
+
+                var tmp = Directory.CreateDirectory(File_("update")).FullName;
+                hub.Files[files + zip] = "hello"u8.ToArray();
+                hub.Files[files + zip + ".sha256"] = Encoding.ASCII.GetBytes(new string('0', 64) + "  " + zip + "\n");
+                var wrong = MacUpdate.Fetch(i, tmp);
+                Wait(20, () => wrong.IsCompleted);
+                Check(wrong.Exception?.InnerException is InvalidDataException { Message: "SHA-256 mismatch" }, "wrong checksum refused", wrong.Exception?.InnerException?.Message);
+                if (Mac)
+                {
+                    var app = Path.Combine(tmp, "src", "Scrapbook.app"); Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")); File.WriteAllText(Path.Combine(app, "Contents", "MacOS", "Scrapbook"), "new");
+                    Native.Tool("/usr/bin/ditto", 20_000, "-c", "-k", "--keepParent", app, Path.Combine(tmp, "good.zip"));
+                    var bytes = File.ReadAllBytes(Path.Combine(tmp, "good.zip"));
+                    hub.Files[files + zip] = bytes;
+                    hub.Files[files + zip + ".sha256"] = Encoding.ASCII.GetBytes(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() + "  " + zip + "\n");
+                    var fresh = Get(MacUpdate.Fetch(i, Directory.CreateDirectory(Path.Combine(tmp, "get")).FullName));
+                    Check(File.ReadAllText(Path.Combine(fresh, "Contents", "MacOS", "Scrapbook")) == "new", "good package unpacked");
+                }
+                hub.Dispose();
+                Check(Ask("0.0.1").Status == UpdateStatus.Offline, "no connection");
+            }
+            finally { UpdateCheck.ApiBase = api; UpdateCheck.DownloadBase = down; }
+        }
+
+        // ---------------------------------------------------------------- other systems
+
+        static void OtherSystems()
+        {
+            Check(!Native.Recycle(File_("tone.wav")) && File.Exists(File_("tone.wav")) && Native.FileIcon(".pdf") == null && Native.Thumbnail(File_("tone.wav"), 100) == null && Native.ToPng(File_("tone.wav")) == null && !Native.ReduceMotion, "safe answers");
+            Native.TrimMemory(); Native.ShowInFolder(File_("tone.wav")); Sound.PlayPcm(new float[10], 44100, 1); Recorder.OpenPrivacySettings();
+            Check(Throws<PlatformNotSupportedException>(() => Native.Open("https://example.com")), "open: refused");
+            Check(Recorder.DeviceCount == 0 && !Recorder.PermissionDenied && !Get(Recorder.AskPermission()) && Throws<InvalidOperationException>(() => new Recorder().Start()), "no microphone");
+            bool failed = false, webFailed = false;
+            using var v = new VideoPlayer(File_("tone.wav"));
+            v.Failed += () => failed = true;
+            v.Play(); v.Position = 3; v.Pause(); v.Stop();
+            using var w = new WebPane();
+            w.Failed += () => webFailed = true;
+            w.Source = new Uri("https://example.com/");
+            Check(Wait(3, () => failed && webFailed) && v.Position == 0 && v.Frame == null && !w.CanGoBack && w.Source.Host == "example.com", "video and web page report that they can't");
+        }
+
+        // ---------------------------------------------------------------- macOS
+
+        static void Trash()
+        {
+            var f = File_("çöp testi " + Guid.NewGuid().ToString("N")[..6] + ".txt");
+            File.WriteAllText(f, "x");
+            Check(Native.Recycle(f) && !File.Exists(f), "moves to the Trash");
+            Check(!Native.Recycle(f), "missing file: false");
+        }
+
+        /// <summary>Left half red, right half blue.</summary>
+        static string MakePng(string name, int w, int h)
+        {
+            using var b = new WriteableBitmap(new PixelSize(w, h), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque);
+            using (var fb = b.Lock()) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ((uint*)(fb.Address + y * fb.RowBytes))[x] = x < w / 2 ? 0xFFFF0000 : 0xFF0000FF;
+#pragma warning disable CS0618
+            b.Save(File_(name));
+#pragma warning restore CS0618
+            return File_(name);
+        }
+
+        /// <summary>Colour at a relative place: "red", "blue" or the value.</summary>
+        static string Colour(Bitmap b, double x, double y)
+        {
+            var px = new uint[1];
+            fixed (uint* p = px) b.CopyPixels(new Avalonia.PixelRect((int)(b.PixelSize.Width * x), (int)(b.PixelSize.Height * y), 1, 1), (IntPtr)p, 4, 4);
+            // thumbnails may come back as RGBA: tell by the format
+            uint v = px[0], r = v >> 16 & 255, g = v >> 8 & 255, l = v & 255;
+            if (b.Format == Avalonia.Platform.PixelFormat.Rgba8888) (r, l) = (l, r);
+            return r > 180 && l < 90 && g < 90 ? "red" : l > 180 && r < 90 && g < 90 ? "blue" : $"{r},{g},{l}";
+        }
+
+        static void Pictures()
+        {
+            var png = MakePng("two.png", 400, 200);
+            foreach (var what in new[] { png, ".pdf", "missing.xyzzy", "/Applications" })
+            {
+                using var i = Native.FileIcon(what);
+                Check(i?.PixelSize.Width is >= 32 and <= 1024, "icon of " + Path.GetFileName(what), i?.PixelSize);
+            }
+            var sw = Stopwatch.StartNew();
+            using (var t = Get(Task.Run(() => Native.Thumbnail(png, 100)))) Check(t?.PixelSize == new PixelSize(100, 50) && Colour(t, 0.2, 0.5) == "red" && Colour(t, 0.8, 0.5) == "blue", "thumbnail of a picture", t?.PixelSize + " " + (t == null ? "" : Colour(t, 0.2, 0.5)) + " " + sw.ElapsedMilliseconds + " ms");
+            using (var t = Get(Task.Run(() => Native.Thumbnail(MakePdf(), 200)))) Check(t?.PixelSize.Height is > 100 and <= 200, "thumbnail of a PDF", t?.PixelSize);
+            File.WriteAllBytes(File_("data.xyzzy"), new byte[100]);
+            Check(Get(Task.Run(() => Native.Thumbnail(File_("data.xyzzy"), 100))) == null, "no thumbnail for unknown files");
+
+            foreach (var (format, ext) in new[] { ("heic", ".heic"), ("tiff", ".tiff"), ("avif", ".avif") })
+            {
+                var f = File_("two" + ext);
+                var (exit, output) = Native.Tool("/usr/bin/sips", 30_000, "-s", "format", format, png, "--out", f);
+                if (exit != 0 || !File.Exists(f) || new FileInfo(f).Length == 0) { Check(ext != ".tiff", ext + " to PNG: skipped, sips can't make one here", output); continue; }
+                var bytes = Native.ToPng(f);
+                using var b = bytes == null ? null : new Bitmap(new MemoryStream(bytes));
+                Check(b?.PixelSize == new PixelSize(400, 200) && Colour(b, 0.2, 0.5) == "red" && Colour(b, 0.8, 0.5) == "blue", ext + " to PNG", b?.PixelSize);
+            }
+            Check(Native.ToPng(File_("text.ogg")) == null, "not a picture: null");
+        }
+
+        static string MakePdf()
+        {
+            var sb = new StringBuilder("%PDF-1.4\n");
+            var at = new List<int>();
+            void Obj(string s) { at.Add(sb.Length); sb.Append(at.Count).Append(" 0 obj\n").Append(s).Append("\nendobj\n"); }
+            const string draw = "1 0 0 rg 20 20 160 160 re f";
+            Obj("<</Type/Catalog/Pages 2 0 R>>"); Obj("<</Type/Pages/Kids[3 0 R]/Count 1>>"); Obj("<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>"); Obj($"<</Length {draw.Length}>>\nstream\n{draw}\nendstream");
+            int xref = sb.Length;
+            sb.Append("xref\n0 5\n0000000000 65535 f \n");
+            foreach (var a in at) sb.Append($"{a:0000000000} 00000 n \n");
+            sb.Append($"trailer\n<</Size 5/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n");
+            File.WriteAllText(File_("page.pdf"), sb.ToString(), Encoding.ASCII);
+            return File_("page.pdf");
+        }
+
+        static void Formats()
+        {
+            foreach (var (type, data, ext) in new[] { ("AIFF", "BEI16", ".aiff"), ("caff", "alac", ".caf") })
+            {
+                var f = File_("tone" + ext);
+                var (exit, output) = Native.Tool("/usr/bin/afconvert", 30_000, "-f", type, "-d", data, AudioInfo.MakeTone(File_("t.wav"), 1, 440), f);
+                Check(exit == 0 && Math.Abs(AudioInfo.Analyze(f).dur - 1) < 0.05, "reads " + ext, output);
+            }
+            Check(Throws<NotSupportedException>(() => Player.Play("x", File_("text.ogg"), -1, 0)) && Player.CurrentId == null, "unknown sound: clear exception");
+            Sound.PlayPcm(new float[4410], 44100, 0); Sound.PlayPcm(new float[4410], 44100, 0);
+            Check(true, "chime");
+        }
+
+        [DllImport(ObjC.CoreVideo)] static extern int CVPixelBufferCreate(IntPtr allocator, nuint w, nuint h, uint format, IntPtr attributes, IntPtr* result);
+        [DllImport(ObjC.CoreVideo)] static extern int CVPixelBufferLockBaseAddress(IntPtr b, ulong flags);
+        [DllImport(ObjC.CoreVideo)] static extern int CVPixelBufferUnlockBaseAddress(IntPtr b, ulong flags);
+        [DllImport(ObjC.CoreVideo)] static extern byte* CVPixelBufferGetBaseAddress(IntPtr b);
+        [DllImport(ObjC.CoreVideo)] static extern nuint CVPixelBufferGetBytesPerRow(IntPtr b);
+
+        /// <summary>Two seconds of a red | blue picture as a QuickTime film (Motion JPEG), optionally marked "turn a quarter clockwise".</summary>
+        static string MakeVideo(string name, int w, int h, bool turned)
+        {
+            var file = File_(name);
+            File.Delete(file);
+            using var pool = new ObjC.Pool();
+            IntPtr K(string n) => ObjC.Const(ObjC.AVFoundation, n);
+            IntPtr err = IntPtr.Zero;
+            var writer = ObjC.Send(ObjC.Class("AVAssetWriter", ObjC.AVFoundation), "assetWriterWithURL:fileType:error:", ObjC.FileUrl(file), K("AVFileTypeQuickTimeMovie"), (IntPtr)(&err));
+            if (writer == IntPtr.Zero) throw new IOException(ObjC.Error(err));
+            var input = ObjC.Send(ObjC.Class("AVAssetWriterInput", ObjC.AVFoundation), "assetWriterInputWithMediaType:outputSettings:", K("AVMediaTypeVideo"),
+                ObjC.Dict((K("AVVideoCodecKey"), ObjC.Str("jpeg")), (K("AVVideoWidthKey"), ObjC.Num((long)w)), (K("AVVideoHeightKey"), ObjC.Num((long)h))));
+            if (turned) ObjC.Set(input, "setTransform:", new ObjC.CGAffineTransform { B = 1, C = -1, Tx = h });
+            var adaptor = ObjC.Send(ObjC.Class("AVAssetWriterInputPixelBufferAdaptor", ObjC.AVFoundation), "assetWriterInputPixelBufferAdaptorWithAssetWriterInput:sourcePixelBufferAttributes:", input, IntPtr.Zero);
+            ObjC.Send(writer, "addInput:", input);
+            if (!ObjC.SendBool(writer, "startWriting")) throw new IOException(ObjC.Error(ObjC.Send(writer, "error")));
+            ObjC.Set(writer, "startSessionAtSourceTime:", ObjC.CMTime.From(0));
+            for (int i = 0; i < 40; i++)
+            {
+                SpinWait.SpinUntil(() => ObjC.SendBool(input, "isReadyForMoreMediaData"), 5000);
+                IntPtr buf;
+                if (CVPixelBufferCreate(IntPtr.Zero, (nuint)w, (nuint)h, 0x42475241, IntPtr.Zero, &buf) != 0) throw new IOException("pixel buffer");
+                CVPixelBufferLockBaseAddress(buf, 0);
+                byte* p = CVPixelBufferGetBaseAddress(buf); int row = (int)CVPixelBufferGetBytesPerRow(buf);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ((uint*)(p + y * row))[x] = x < w / 2 ? 0xFFFF0000 : 0xFF0000FF;
+                CVPixelBufferUnlockBaseAddress(buf, 0);
+                bool added = ObjC.SendBool(adaptor, "appendPixelBuffer:withPresentationTime:", buf, ObjC.CMTime.From(i / 20.0));
+                ObjC.CFRelease(buf);
+                if (!added) throw new IOException(ObjC.Error(ObjC.Send(writer, "error")));
+            }
+            ObjC.Send(input, "markAsFinished");
+            ObjC.Set(writer, "endSessionAtSourceTime:", ObjC.CMTime.From(2));
+            using var done = new ManualResetEventSlim();
+            ObjC.WithBlock("v8@?0", (_, _) => done.Set(), block => ObjC.Send(writer, "finishWritingWithCompletionHandler:", block));
+            if (!done.Wait(20_000) || ObjC.Send(writer, "status") != 2 /* completed */) throw new IOException("film not finished: " + ObjC.Error(ObjC.Send(writer, "error")));
+            return file;
+        }
+
+        static void Video(bool turned)
+        {
+            var kind = turned ? "turned video" : "video";
+            var file = MakeVideo(turned ? "turned.mov" : "film.mov", turned ? 320 : 1600, turned ? 180 : 900, turned);
+            using (var t = Get(Task.Run(() => Native.Thumbnail(file, 200)))) Check(t != null, kind + ": thumbnail", t?.PixelSize);
+            bool opened = false, ended = false, failed = false; int frames = 0;
+            var v = new VideoPlayer(file) { Volume = 0 };
+            v.Opened += () => opened = true; v.Ended += () => ended = true; v.Failed += () => failed = true; v.FrameReady += () => frames++;
+            var want = turned ? new PixelSize(180, 320) : new PixelSize(1280, 720);
+            Check(Wait(20, () => opened || failed) && opened && v.Size == want && Math.Abs(v.Duration - 2) < 0.1, kind + ": opens", v.Size + " " + v.Duration + " s");
+            v.Play();
+            Check(Wait(10, () => frames >= 5 && v.Position > 0.2), kind + ": pictures while playing", frames + " at " + v.Position);
+            if (v.Frame != null)
+            {
+                // turned clockwise, the left (red) half is on top
+                string a = turned ? Colour(v.Frame, 0.5, 0.2) : Colour(v.Frame, 0.2, 0.5), b = turned ? Colour(v.Frame, 0.5, 0.8) : Colour(v.Frame, 0.8, 0.5);
+                Check(v.Frame.PixelSize == want && a == "red" && b == "blue", kind + ": picture is right", v.Frame.PixelSize + " " + a + " " + b);
+            }
+            v.Pause(); Sleep(0.3);
+            var at = v.Position; Sleep(0.4);
+            Check(Math.Abs(v.Position - at) < 0.03, kind + ": pause", at + " " + v.Position);
+            frames = 0; v.Position = 1.5;
+            Check(Wait(5, () => frames > 0) && Math.Abs(v.Position - 1.5) < 0.2, kind + ": jump while paused shows the new picture", v.Position);
+            v.Play();
+            Check(Wait(10, () => ended) && !failed, kind + ": end is reported", v.Position);
+            v.Dispose(); v.Dispose();
+            Check(v.Frame != null && v.Position == 0, kind + ": closed");
+            if (turned) return;
+            bool bad = false;
+            using var x = new VideoPlayer(File_("text.ogg"));
+            x.Failed += () => bad = true;
+            Check(Wait(20, () => bad), "not a video: Failed");
+        }
+
+        static void Swap()
+        {
+            var box = Directory.CreateDirectory(File_("swap ü & $x")).FullName;
+            string App(string where, string text) { var p = Path.Combine(box, where, "Scrapbook.app"); Directory.CreateDirectory(p); File.WriteAllText(Path.Combine(p, "v"), text); return p; }
+            string old = App("Applications", "old"), tmp = Path.Combine(box, "tmp"), fresh = App("tmp", "new");
+            using var running = Process.Start("/bin/sleep", "1");
+            string log = Path.Combine(box, "helper.log");
+            string Now() { try { return File.ReadAllText(Path.Combine(old, "v")); } catch { return null; } }   // gone for a moment during the change
+            MacUpdate.Swap(running.Id, old, fresh, tmp, log, reopen: false);
+            Check(Now() == "old", "app swap waits for the app to end");
+            running.WaitForExit();
+            Check(Wait(20, () => Now() == "new" && !Directory.Exists(tmp)) && Directory.GetFileSystemEntries(Path.GetDirectoryName(old)).Length == 1, "app swap: new version in place, leftovers gone", File.Exists(log) ? File.ReadAllText(log) : "no log");
+            // the folder of the new version is missing: the old one must stay
+            Directory.CreateDirectory(tmp);
+            MacUpdate.Swap(running.Id, old, Path.Combine(tmp, "nothing.app"), tmp, log, reopen: false);
+            Check(Wait(20, () => !Directory.Exists(tmp)) && Now() == "new" && File.ReadAllText(log).Length > 0, "app swap that fails: the installed version stays, the reason is logged", File.ReadAllText(log).Trim());
+        }
+
+        static void SystemCalls()
+        {
+            Native.TrimMemory();
+            Check(true, "reduce motion", Native.ReduceMotion);
+            Check(Throws<FileNotFoundException>(() => Native.Open(File_("missing.txt"))) && Throws<IOException>(() => Native.Open("xyzzy-nothing://a")), "open: throws when nothing can open it");
+            Check(Recorder.DeviceCount is 0 or 1, "sound input present (not opened)", Recorder.DeviceCount);
+        }
+
+        // ---------------------------------------------------------------- with a real window
+
+        /// <summary>
+        /// --platformtest=folder: starts a real (not headless) app with one window and runs all tests in it, the web page included.
+        /// Call it first in Main: <c>if (PlatformTests.TryRun(args, out int code)) return code;</c>
+        /// </summary>
+        public static bool TryRun(string[] args, out int code)
+        {
+            code = 0;
+            var folder = args.FirstOrDefault(a => a.StartsWith("--platformtest="))?["--platformtest=".Length..];
+            if (folder == null) return false;
+            int good = 0, bad = 0;
+            void Report(bool k, string text) { if (k) good++; else bad++; Console.WriteLine((k ? "PASS  " : "FAIL  ") + text); }
+            new Thread(() => { Thread.Sleep(300_000); Console.WriteLine("FAIL  platform: tests did not finish in 5 minutes"); Environment.Exit(3); }) { IsBackground = true }.Start();
+            TestApp.Tests = () => { Run(Report, folder); Group("web page", WebPage); };
+            Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(Avalonia.AppBuilderDesktopExtensions.UsePlatformDetect(Avalonia.AppBuilder.Configure<TestApp>()), []);
+            Console.WriteLine($"{good} passed, {bad} failed");
+            code = bad == 0 && good > 0 ? 0 : 1;
+            return true;
+        }
+
+        sealed class TestApp : Avalonia.Application
+        {
+            public static Action Tests;
+            public static Avalonia.Controls.Window Window;
+
+            public override void OnFrameworkInitializationCompleted()
+            {
+                if (ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life) return;
+                life.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
+                Window = new Avalonia.Controls.Window
+                {
+                    Width = 500, Height = 400, Title = "Scrapbook platform tests",
+                    // no theme here: the window needs a template of its own to show its content
+                    Template = new Avalonia.Controls.Templates.FuncControlTemplate<Avalonia.Controls.Window>((w, _) => new Avalonia.Controls.Presenters.ContentPresenter
+                    { Name = "PART_ContentPresenter", [!Avalonia.Controls.Presenters.ContentPresenter.ContentProperty] = w[!Avalonia.Controls.ContentControl.ContentProperty] }),
+                };
+                Window.Show();
+                Dispatcher.UIThread.Post(() => { try { Tests(); } finally { life.Shutdown(); } }, DispatcherPriority.Background);
+                base.OnFrameworkInitializationCompleted();
+            }
+        }
+
+        static void WebPage()
+        {
+            if (!Mac) { Check(true, "web page: macOS only"); return; }
+            File.WriteAllText(File_("one.html"), "<!doctype html><meta charset=utf-8><title>Birinci sayfa</title><a id=a href='two.html' target='_blank'>x</a><script>setTimeout(()=>{document.title='Yeni başlık'},900);setTimeout(()=>document.getElementById('a').click(),2500)</script>");
+            File.WriteAllText(File_("two.html"), "<!doctype html><title>Two</title>");
+            var titles = new List<string>(); bool failed = false;
+            var w = new WebPane();
+            w.TitleChanged += titles.Add; w.Failed += () => failed = true;
+            TestApp.Window.Content = w;
+            w.Source = new Uri("data:text/html;charset=utf-8,<title>Data</title>hello");
+            Check(Wait(20, () => titles.Contains("Data") || failed), "web page: data address", string.Join(" | ", titles));
+            titles.Clear(); failed = false;
+            w.Source = new Uri(File_("one.html"));
+            Check(Wait(20, () => titles.Count > 0 || failed) && titles[0] == "Birinci sayfa", "web page: title", string.Join(" | ", titles));
+            Check(Wait(5, () => titles.Contains("Yeni başlık")), "web page: later title change", string.Join(" | ", titles));
+            Check(Wait(8, () => titles.Contains("Two")) && w.Source?.AbsolutePath.EndsWith("two.html") == true && w.CanGoBack, "web page: new-window link opens in the pane", w.Source + " back " + w.CanGoBack);
+            titles.Clear(); w.GoBack();
+            Check(Wait(8, () => titles.Contains("Birinci sayfa")), "web page: back", string.Join(" | ", titles));
+            failed = false; w.Source = new Uri("http://127.0.0.1:9/");
+            Check(Wait(15, () => failed), "web page: unreachable address raises Failed");
+            TestApp.Window.Content = null; w.Dispose();
+            Check(Wait(5, () => w.Released), "web page: web view released");
+        }
+    }
+}
+#endif

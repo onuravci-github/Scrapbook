@@ -1,7 +1,10 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+#if !MAC
 using Microsoft.Web.WebView2.Wpf;
+#endif
 
 namespace Scrapbook;
 
@@ -70,7 +73,7 @@ public sealed partial class MainWindow
         {
             CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 10, 10, 10), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(0, 0, 0, 26), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.35 }
+            Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.35 }
         };
         toast.SetResourceReference(Border.BackgroundProperty, "C.Pop");
         toast.SetResourceReference(Border.BorderBrushProperty, "C.PopLine");
@@ -140,6 +143,9 @@ public sealed partial class MainWindow
         lbList = Cur.Items.Where(i => i.Kind == Kind.Image).OrderBy(i => i.Y).ThenBy(i => i.X).ToList();
         lbIndex = Math.Max(0, lbList.IndexOf(it));
         LbShow();
+#if MAC   // the web page is a system view and would lie on top of the photo
+        if (web != null) web.IsVisible = false;
+#endif
         lightbox.Visibility = Visibility.Visible;
         lightbox.Opacity = 0; U.Fade(lightbox, 1, 150);
         lightbox.Focusable = true; lightbox.Focus();
@@ -157,7 +163,13 @@ public sealed partial class MainWindow
     }
 
     void LbStep(int d) { if (lbList == null || lbList.Count == 0) return; lbIndex = (lbIndex + d + lbList.Count) % lbList.Count; LbShow(); }
-    void CloseLightbox() { lightbox.Visibility = Visibility.Collapsed; lbImg.Source = null; lbList = null; Keyboard.Focus(Board); }
+    void CloseLightbox()
+    {
+        lightbox.Visibility = Visibility.Collapsed; lbImg.Source = null; lbList = null; Keyboard.Focus(Board);
+#if MAC
+        if (web != null) web.IsVisible = true;
+#endif
+    }
 
     void LightboxKey(KeyEventArgs e)
     {
@@ -168,7 +180,11 @@ public sealed partial class MainWindow
     }
 
     // =============================================================== preview panel (WebView2)
+#if MAC
+    WebPane web;
+#else
     WebView2 web;
+#endif
     Item lastPreview;
     TextBlock pvTitle;
     Image pvIcon;
@@ -199,6 +215,11 @@ public sealed partial class MainWindow
     void EnsureWeb()
     {
         if (web != null) return;
+#if MAC
+        var w = new WebPane();
+        w.TitleChanged += t => pvTitle.Text = t;
+        w.Failed += () => { if (web == w) Toast(Loc.T("mac.preview.failed"), Loc.T("preview.openInBrowser"), () => BoardView.OpenUrl(lastPreview?.Url)); };
+#else
         var w = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.White };
         var udf = Path.Combine(AppPaths.Cache, "WebView2");
         w.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = udf, Language = Loc.Culture.Name };
@@ -209,6 +230,7 @@ public sealed partial class MainWindow
             w.CoreWebView2.NewWindowRequested += (o, a) => { a.Handled = true; w.CoreWebView2.Navigate(a.Uri); };
             w.CoreWebView2.DocumentTitleChanged += (o, a) => pvTitle.Text = w.CoreWebView2.DocumentTitle;
         };
+#endif
         web = w;
         pvDock.Children.Add(w);
     }
@@ -288,7 +310,7 @@ public sealed partial class MainWindow
             // ---- theme
             Head(Loc.T("look.themeTitle"), Loc.T("look.themeSub"));
             ((FrameworkElement)sp.Children[^1]).Margin = new Thickness(2, 0, 2, 8);
-            var themes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            var themes = new UniformGrid { Columns = 3 };
             foreach (var t in Theme.All) { var th = t; themes.Children.Add(ThemeCard(th, () => { PickTheme(th); Fill(); })); }
             sp.Children.Add(themes);
             Line();
@@ -578,6 +600,9 @@ public sealed partial class MainWindow
             .Where(a => !a.StartsWith("--lang", StringComparison.OrdinalIgnoreCase) && !a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (TestMode.Active) { Store.Log("[test] restart requested: " + string.Join(" ", args)); RestartRequested = true; return; }
+#if MAC
+        MacApp.RestartOnExit(args);
+#else
         Application.Current.Exit += (s, e) =>
         {
             try { using var m = System.Threading.Mutex.OpenExisting(AppPaths.InstanceName); m.ReleaseMutex(); }
@@ -591,6 +616,7 @@ public sealed partial class MainWindow
             }
             catch (Exception ex) { Store.Log("restart: " + ex.Message); }
         };
+#endif
         ReallyQuit = true;
         Close();
     }
@@ -602,7 +628,7 @@ public sealed partial class MainWindow
         var g = new Grid { Height = 84, ClipToBounds = true };
         g.Children.Add(new Image { Source = bd.Preview(166, 84, 25), Stretch = Stretch.UniformToFill });
         // cover strip
-        var cover = new Border { Width = 22, HorizontalAlignment = HorizontalAlignment.Left, Background = new LinearGradientBrush(U.Col(t.C["Cover2"]), U.Col(t.C["Cover"]), 90) };
+        var cover = new Border { Width = 22, HorizontalAlignment = HorizontalAlignment.Left, Background = Grad.Linear(U.Col(t.C["Cover2"]), U.Col(t.C["Cover"]), 90) };
         cover.Child = new Border { Margin = new Thickness(4, 4, 4, 4), BorderThickness = new Thickness(0, 0, 1, 0), BorderBrush = Pal.Br(t.C["Stitch"]) };
         g.Children.Add(cover);
         // note
@@ -614,7 +640,7 @@ public sealed partial class MainWindow
         };
         g.Children.Add(note);
         var photo = new Border { Width = 38, Height = 44, Background = Pal.Br("#FBFAF6"), Padding = new Thickness(3, 3, 3, 9), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(100, 0, 0, 14), RenderTransform = new RotateTransform(6), Effect = CardView.ShadowSoft,
-            Child = new Border { Background = new LinearGradientBrush(U.Col(Pal.ToneFor(t, "#F2A15A")), U.Col(Pal.ToneFor(t, "#7A5AA8")), 90) } };
+            Child = new Border { Background = Grad.Linear(U.Col(Pal.ToneFor(t, "#F2A15A")), U.Col(Pal.ToneFor(t, "#7A5AA8")), 90) } };
         g.Children.Add(photo);
         var frame = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = g, BorderThickness = new Thickness(Theme.Current == t ? 3 : 1) };
         frame.Clip = null;
@@ -658,6 +684,14 @@ public sealed partial class MainWindow
     }
 
     // =============================================================== help
+#if MAC
+    const string PageKeys = "Alt+Ctrl+↑ / Alt+Ctrl+↓", DeleteKey = "⌫", UndoKeys = "Ctrl+Z / Shift+Ctrl+Z";
+    static string Keys(string s) => MacText.Keys(s);
+#else
+    const string PageKeys = "Ctrl+PgUp/PgDn", DeleteKey = "Del", UndoKeys = "Ctrl+Z / Ctrl+Y";
+    static string Keys(string s) => s;
+#endif
+
     void ShowHelp()
     {
         var g = new Grid { Width = 560 };
@@ -666,18 +700,18 @@ public sealed partial class MainWindow
         var rows = new (string k, string v)[]
         {
             (Loc.T("help.key.dblClick"), Loc.T("help.newNote")), ("N / L / T", Loc.T("help.noteListHeading")), (Loc.T("help.key.clickEnter"), Loc.T("help.edit")), ("Esc", Loc.T("help.endEdit")),
-            (Loc.T("help.key.dragDrop"), Loc.T("help.dropTypes")), ("Ctrl+V", Loc.T("help.paste")), ("Del", Loc.T("help.toTrash")), ("Ctrl+Z / Ctrl+Y", Loc.T("help.undoRedo")),
+            (Loc.T("help.key.dragDrop"), Loc.T("help.dropTypes")), ("Ctrl+V", Loc.T("help.paste")), (DeleteKey, Loc.T("help.toTrash")), (UndoKeys, Loc.T("help.undoRedo")),
             ("Ctrl+D", Loc.T("help.duplicate")), ("Ctrl+B", Loc.T("help.star")), ("1 – 5, 0", Loc.T("help.rate")), ("Ctrl+G", Loc.T("help.group")),
             (Loc.T("help.key.wheel"), Loc.T("help.scroll")), (Loc.T("help.key.ctrlWheel"), Loc.T("help.zoom")), (Loc.T("help.key.spaceDrag"), Loc.T("help.scroll")), (Loc.T("help.key.rightDrag"), Loc.T("help.scroll")),
             ("Ctrl+0 / Ctrl+1 / Ctrl+9", Loc.T("help.zoomKeys")), ("P / E", Loc.T("help.penEraser")), (Loc.T("help.key.shiftPen"), Loc.T("help.straightLine")), (Loc.T("help.key.altDrag"), Loc.T("help.noSnap")),
-            ("Ctrl+F", Loc.T("help.search")), ("Ctrl+Shift+T", Loc.T("help.todayDiary")), ("Ctrl+Shift+N", Loc.T("page.new")), ("Ctrl+PgUp/PgDn", Loc.T("help.prevNextPage")),
+            ("Ctrl+F", Loc.T("help.search")), ("Ctrl+Shift+T", Loc.T("help.todayDiary")), ("Ctrl+Shift+N", Loc.T("page.new")), (PageKeys, Loc.T("help.prevNextPage")),
             (Loc.T("help.key.noteMarkdown"), Loc.T("help.markdown")), (Loc.T("help.key.listEnter"), Loc.T("help.listKeys")), (Loc.T("help.key.altArrows"), Loc.T("help.moveItem")), ("Ctrl+\\", Loc.T("help.sidebar")),
         };
         for (int i = 0; i < rows.Length; i++)
         {
             if (i % 2 == 0) g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var sp = new StackPanel { Margin = new Thickness(0, 0, 16, 9) };
-            sp.Children.Add(U.T(rows[i].k, 12.5, "Ink", FontWeights.SemiBold));
+            sp.Children.Add(U.T(Keys(rows[i].k), 12.5, "Ink", FontWeights.SemiBold));
             sp.Children.Add(U.T(rows[i].v, 12, "Sub"));
             Grid.SetRow(sp, i / 2); Grid.SetColumn(sp, i % 2);
             g.Children.Add(sp);

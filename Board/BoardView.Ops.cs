@@ -1,4 +1,6 @@
 using SPath = System.Windows.Shapes.Path;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
@@ -115,7 +117,7 @@ public sealed partial class BoardView
         var ok = U.TextBtn(Loc.T("link.add"), "link", () => { }, true);
         var sp = new StackPanel { Children = { U.T(Loc.T("link.urlPrompt"), 12, "Sub"), tb, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0), Children = { ok } } } };
         ((TextBlock)sp.Children[0]).Margin = new Thickness(2, 0, 0, 6);
-        var pop = new System.Windows.Controls.Primitives.Popup { PlacementTarget = this, Placement = System.Windows.Controls.Primitives.PlacementMode.Center, StaysOpen = false, AllowsTransparency = true, Child = U.PopBox(sp, 14) };
+        var pop = new Popup { PlacementTarget = this, Placement = PlacementMode.Center, StaysOpen = false, AllowsTransparency = true, Child = U.PopBox(sp, 14) };
         try { if (Clipboard.ContainsText() && Txt.IsUrl(Clipboard.GetText())) tb.Text = Clipboard.GetText().Trim(); } catch { }
         void Go()
         {
@@ -276,6 +278,15 @@ public sealed partial class BoardView
         {
             try
             {
+#if MAC
+                if (d.GetData(DataFormats.Bitmap) is BitmapSource bs)
+                {
+                    using var ms = new MemoryStream();
+                    bs.Save(ms, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                    AddImageBytes(ms.ToArray(), ".png", w);
+                    return;
+                }
+#else
                 BitmapSource bs = null;
                 try { bs = d.GetData(DataFormats.Bitmap) as BitmapSource; } catch { }
                 if (bs == null && Clipboard.ContainsImage()) bs = Clipboard.GetImage();
@@ -288,6 +299,7 @@ public sealed partial class BoardView
                     AddImageBytes(ms.ToArray(), ".png", w);
                     return;
                 }
+#endif
             }
             catch (Exception ex) { Store.Log("clipboard image: " + ex.Message); }
         }
@@ -353,7 +365,7 @@ public sealed partial class BoardView
                 if (Directory.Exists(f))
                 {
                     var it = NewItem(Kind.File, new Point(w.X, w.Y + other * 90), centered: false);
-                    it.Source = f; it.FileName = Path.GetFileName(f.TrimEnd('\\')) + "\\";
+                    it.Source = f; it.FileName = Path.GetFileName(f.TrimEnd(Path.DirectorySeparatorChar)) + Path.DirectorySeparatorChar;
                     added.Add(AddItem(it, commit: false, select: false)); other++;
                     continue;
                 }
@@ -466,7 +478,7 @@ public sealed partial class BoardView
         inkPts = new List<Point> { w };
         var col = U.Col(InkColor ?? Look.Backdrop(Page).DefaultInk);
         bool hl = Tool == Tool.Marker;
-        if (hl) col.A = 110;
+        if (hl) col = Color.FromArgb(110, col.R, col.G, col.B);
         inkPreview = new SPath
         {
             Stroke = new SolidColorBrush(col), StrokeThickness = hl ? PenWidth * 5 : PenWidth, StrokeLineJoin = PenLineJoin.Round,
@@ -539,7 +551,7 @@ public sealed partial class BoardView
     public bool SplitStroke(InkCard card, DependencyObject src)
     {
         InkStroke s = null;
-        for (var d = src; d != null && d != card; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        for (var d = src; d != null && d != card; d = U.Up(d))
             if (d is FrameworkElement fe && fe.Tag is InkStroke st) { s = st; break; }
         if (s == null || card.It.Strokes.Count < 2 || card.It.Rot != 0 || card.It.Locked || !card.It.Strokes.Contains(s)) return false;
         card.It.Strokes.Remove(s);
@@ -812,12 +824,12 @@ public sealed partial class BoardView
                 var sid = id;
                 var mi = new MenuItem { Header = Shapes.Name(id), Icon = Shapes.Preview(id, false, 16, null, 1.6) };
                 if (((Grid)mi.Icon).Children[0] is System.Windows.Shapes.Path ip)
-                    ip.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(MenuItem), 1) });
+                    Icons.FollowText(ip);
                 mi.Click += (s, e) => { HideGhost(); AddShape(sid, w); };
                 shm.Items.Add(mi);
             }
             cm.Items.Add(shm);
-            M(Loc.T("ctx.sticker"), "sticker", () => { HideGhost(); StickerPicker(this, System.Windows.Controls.Primitives.PlacementMode.MousePoint, w); });
+            M(Loc.T("ctx.sticker"), "sticker", () => { HideGhost(); StickerPicker(this, PlacementMode.MousePoint, w); });
             cm.Items.Add(new Separator());
             var paste = M(Loc.T("ctx.paste"), "copy", () => Paste(w), "Ctrl+V");
             M(Loc.T("ctx.selectAll"), "arrange", SelectAll, "Ctrl+A");
@@ -827,7 +839,7 @@ public sealed partial class BoardView
         if (card == null)
         {
             // on empty space the menu opens left of the cursor so the preview of the card to add shows on the right
-            cm.Placement = System.Windows.Controls.Primitives.PlacementMode.Relative;
+            cm.Placement = PlacementMode.Relative;
             cm.HorizontalOffset = sp.X - 240; cm.VerticalOffset = sp.Y - 8;
             cm.Opened += (s, e) => { cm.HorizontalOffset = sp.X - cm.ActualWidth - 2; };
         }
@@ -897,7 +909,7 @@ public sealed partial class BoardView
         Canvas.SetLeft(g, it.X); Canvas.SetTop(g, it.Y);
         Panel.SetZIndex(g, int.MaxValue - 1);
         World.Children.Add(g);
-        g.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.72, TimeSpan.FromMilliseconds(120)));
+        g.BeginAnimation(OpacityProperty, new DoubleAnimation(0.72, TimeSpan.FromMilliseconds(120)));
         ghost = g;
     }
 
@@ -929,8 +941,7 @@ public sealed partial class BoardView
         int w = (int)(b.Width * scale), h = (int)(b.Height * scale);
         var bd = Look.Backdrop(Page);
         var paper = Look.Paper(Page);
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
+        void Paint(DrawingContext dc)
         {
             bd.Render(dc, w, h, 30);
             // paper pattern (in world coordinates)
@@ -951,6 +962,14 @@ public sealed partial class BoardView
                     if (paper == "grid") for (double x = x0; x < b.Right; x += step) dc.DrawLine(pen, new Point((x - b.X) * scale, 0), new Point((x - b.X) * scale, h));
                 }
             }
+        }
+#if MAC
+        MacDraw.ExportPng(path, w, h, Paint, World, xf, scale, b);
+#else
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            Paint(dc);
             // cards: via a copy of the world canvas (untransformed)
             var vb = new VisualBrush(World) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = b, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, b.Width, b.Height) };
             dc.PushTransform(new ScaleTransform(scale, scale));
@@ -967,6 +986,7 @@ public sealed partial class BoardView
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(rtb));
         using (var fs = File.Create(path)) enc.Save(fs);
+#endif
         Select(sel);
     }
 }

@@ -162,7 +162,7 @@ public sealed partial class BoardView
         var kb = new Button { Style = U.S("IconBtn"), Content = Shapes.Preview(first.Style ?? "rect", false, 18, null, 1.9), ToolTip = Loc.T("shape.kind"), Focusable = false };
         // the preview follows the button's text color like the other icons
         if (((Grid)kb.Content).Children[0] is System.Windows.Shapes.Path pp)
-            pp.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Control), 1) });
+            Icons.FollowText(pp);
         kb.Click += (s, e) => ShapeKindPopup(kb, shapes);
         add(kb);
         if (shapes.All(v => Shapes.CanFill(v.It.Style)))

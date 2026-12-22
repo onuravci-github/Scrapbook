@@ -4,6 +4,7 @@ namespace Scrapbook.Core;
 /// The app's folders. Settings live in %APPDATA%\Creaps\Scrapbook, cache/logs in %LOCALAPPDATA%\Creaps\Scrapbook.
 /// If CREAPS_DATA_DIR is set (tests), everything goes there: no migration, no autostart entry.
 /// The notebook itself (the user's document) stays in Documents\Defter (legacy install of the older Defter app) or Documents\Scrapbook.
+/// On a Mac: ~/Library/Application Support/Creaps/Scrapbook, ~/Library/Caches/Creaps.Scrapbook and ~/Documents/Scrapbook.
 /// </summary>
 public static class AppPaths
 {
@@ -14,13 +15,19 @@ public static class AppPaths
     public static bool IsTest => !string.IsNullOrWhiteSpace(testDir);
 
     static string Roaming => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+#if !MAC
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#endif
     static string Docs => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
     /// <summary>Settings (settings.json).</summary>
     public static string Data => IsTest ? Path.GetFullPath(testDir) : Path.Combine(Roaming, "Creaps", Name);
     /// <summary>Cache: WebView2, logs.</summary>
+#if MAC
+    public static string Cache => IsTest ? Path.Combine(Data, "cache") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", Id);
+#else
     public static string Cache => IsTest ? Path.Combine(Data, "cache") : Path.Combine(Local, "Creaps", Name);
+#endif
     public static string Logs => Path.Combine(Cache, "logs");
     /// <summary>Temporary files (intermediate audio recording file, etc.).</summary>
     public static string Temp => IsTest ? Path.Combine(Data, "temp") : Path.Combine(Path.GetTempPath(), Id);

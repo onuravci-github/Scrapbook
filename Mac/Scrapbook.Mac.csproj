@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scrapbook for macOS (Avalonia). The notebook format, encryption, backups, texts and the screens themselves are the same
+       files the Windows app compiles; Wpf\ leads their WPF names to Avalonia, Platform\ holds the macOS system calls. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Scrapbook</AssemblyName>
+    <RootNamespace>Scrapbook</RootNamespace>
+    <Product>Scrapbook</Product>
+    <Company>Creaps</Company>
+    <Authors>Onur AVCI</Authors>
+    <Copyright>© 2026 Onur AVCI</Copyright>
+    <!-- one version number for both systems: taken from the Windows project -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Scrapbook.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+').Value)</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants>$(DefineConstants);MAC</DefineConstants>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AutoreleasePoolSupport>true</AutoreleasePoolSupport>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <NoWarn>$(NoWarn);CS8632;CA1416;CS0108</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+  </ItemGroup>
+
+  <!-- shared with Windows -->
+  <ItemGroup>
+    <Compile Include="..\GlobalUsings.cs;..\Core\*.cs;..\UI\*.cs;..\Board\*.cs;..\MainWindow*.cs" LinkBase="Shared" />
+    <Compile Remove="..\Core\Native.cs;..\Core\Audio.cs;..\Board\NoteCard.cs" />
+    <AvaloniaResource Include="..\Assets\Scrapbook-512.png" Link="Assets\Scrapbook-512.png" />
+    <AvaloniaResource Include="menubar.png" Link="Assets\menubar.png" />
+    <EmbeddedResource Include="..\Localization\Strings.en.txt" LogicalName="Strings.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="..\Localization\Strings.tr.txt" LogicalName="Strings.tr.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.en.txt" LogicalName="Strings.mac.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.tr.txt" LogicalName="Strings.mac.tr.txt" WithCulture="false" />
+  </ItemGroup>
+
+  <!-- self-tests: only with -p:SelfTest=true, never in a release -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'"><DefineConstants>$(DefineConstants);LOCAL_TESTS</DefineConstants></PropertyGroup>
+  <ItemGroup Condition="'$(SelfTest)' == 'true'">
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <EmbeddedResource Include="TestData\windows-made.sample" LogicalName="windows-made.sample" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <Import Project="..\GoogleClient.targets" />
+
+</Project>

@@ -55,7 +55,7 @@ public static class LegacyNames
     /// </summary>
     public static void CopyNotebook(string src, string dst)
     {
-        bool inPlace = string.Equals(Path.GetFullPath(src).TrimEnd('\\'), Path.GetFullPath(dst).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        bool inPlace = string.Equals(Path.GetFullPath(src).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(dst).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
         Directory.CreateDirectory(dst);
         foreach (var f in Directory.GetFiles(src))
         {

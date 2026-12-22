@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 
 namespace Scrapbook.UI;
@@ -18,7 +19,7 @@ public sealed class SecurityWindow : Window
         var sc = new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height - 80), Focusable = false };
         Content = U.PopBox(sc, 22);
         KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
-        MouseLeftButtonDown += (s, e) => { if (e.OriginalSource is Border) try { DragMove(); } catch { } };
+        this.MouseLeftButtonDown += (s, e) => { if (e.OriginalSource is Border) try { DragMove(); } catch { } };
         Build();
     }
 
@@ -98,9 +99,9 @@ public sealed class SecurityWindow : Window
         // automatic: Off / Regular (+ interval)
         var autoRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         autoRow.Children.Add(new TextBlock { Text = Loc.T("backup.auto"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-        System.Windows.Controls.Primitives.ToggleButton Seg(string label, bool on, Action pick)
+        ToggleButton Seg(string label, bool on, Action pick)
         {
-            var tb = new System.Windows.Controls.Primitives.ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Content = new TextBlock { Text = label, Margin = new Thickness(12, 0, 12, 0) }, IsChecked = on, Margin = new Thickness(0, 0, 6, 0), Focusable = false };
+            var tb = new ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Content = new TextBlock { Text = label, Margin = new Thickness(12, 0, 12, 0) }, IsChecked = on, Margin = new Thickness(0, 0, 6, 0), Focusable = false };
             tb.Click += (s, e) => { pick(); Cfg.Save(); Build(); };
             return tb;
         }
@@ -125,10 +126,16 @@ public sealed class SecurityWindow : Window
 
         // privacy
         var p = new TextBlock { Margin = new Thickness(0, 12, 0, 0), FontSize = 12 };
+#if MAC
+        p.Text = Loc.T("sec.privacy"); p.TextDecorations = TextDecorations.Underline; p.Cursor = Cursors.Hand; p.HorizontalAlignment = HorizontalAlignment.Left;
+        p.SetResourceReference(TextBlock.ForegroundProperty, "C.Accent");
+        p.MouseLeftButtonDown += (s, e) => BoardView.OpenUrl(MainWindow.PrivacyUrl);
+#else
         var link = new Hyperlink(new Run(Loc.T("sec.privacy"))) { NavigateUri = new Uri(MainWindow.PrivacyUrl) };
         link.SetResourceReference(TextElement.ForegroundProperty, "C.Accent");
         link.RequestNavigate += (s, e) => BoardView.OpenUrl(e.Uri.ToString());
         p.Inlines.Add(link);
+#endif
         sp.Children.Add(p);
     }
 

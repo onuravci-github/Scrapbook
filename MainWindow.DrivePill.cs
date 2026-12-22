@@ -42,6 +42,9 @@ public sealed partial class MainWindow
         DockPanel.SetDock(drivePillDot, Dock.Right); dp.Children.Add(drivePillDot);
         dp.Children.Add(drivePillText);
 
+#if MAC
+        drivePill = new Button { Style = U.S("PillBtn") };
+#else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border), "b");
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
@@ -56,7 +59,9 @@ public sealed partial class MainWindow
         var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
         hover.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("C.Accent"), "b"));
         t.Triggers.Add(hover);
-        drivePill = new Button { Template = t, Content = dp, Width = 160, Height = 32, Cursor = Cursors.Hand, Focusable = false, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        drivePill = new Button { Template = t };
+#endif
+        drivePill.Content = dp; drivePill.Width = 160; drivePill.Height = 32; drivePill.Cursor = Cursors.Hand; drivePill.Focusable = false; drivePill.Margin = new Thickness(0, 0, 8, 0); drivePill.VerticalAlignment = VerticalAlignment.Center;
         drivePill.SetResourceReference(ForegroundProperty, "C.Ink");
         drivePill.Click += (s, e) => { OpenSecurity(); UpdateDrivePill(); };
         drivePillTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };

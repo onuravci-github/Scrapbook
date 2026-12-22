@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Reflection;
+#if !MAC
 using System.Windows.Markup;
+#endif
 
 namespace Scrapbook.Core;
 
@@ -36,10 +38,20 @@ public static class Loc
     static Dictionary<string, string> Load(string lang)
     {
         var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        Read(d, $"Strings.{lang}.txt");
+#if MAC
+        foreach (var k in d.Keys.ToList()) d[k] = MacText.Keys(d[k]);   // Ctrl+Z → ⌘Z
+        Read(d, $"Strings.mac.{lang}.txt");                             // texts that differ on a Mac
+#endif
+        return d;
+    }
+
+    static void Read(Dictionary<string, string> d, string file)
+    {
         try
         {
-            using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream($"Strings.{lang}.txt");
-            if (s == null) return d;
+            using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(file);
+            if (s == null) return;
             using var r = new StreamReader(s, System.Text.Encoding.UTF8);
             string line;
             while ((line = r.ReadLine()) != null)
@@ -51,7 +63,6 @@ public static class Loc
             }
         }
         catch (Exception e) { Store.Log("language file: " + e.Message); }
-        return d;
     }
 
     public static bool Has(string key) => cur.ContainsKey(key) || en.ContainsKey(key);
@@ -87,6 +98,7 @@ public static class Loc
     public static string ShortMonth(int m) => Culture.DateTimeFormat.GetAbbreviatedMonthName(m).TrimEnd('.');
 }
 
+#if !MAC
 /// <summary>XAML: {l:T key}  (xmlns:l="clr-namespace:Scrapbook.Core")</summary>
 [MarkupExtensionReturnType(typeof(string))]
 public sealed class TExtension : MarkupExtension
@@ -96,3 +108,4 @@ public sealed class TExtension : MarkupExtension
     [ConstructorArgument("key")] public string Key { get; set; }
     public override object ProvideValue(IServiceProvider sp) => Loc.T(Key);
 }
+#endif

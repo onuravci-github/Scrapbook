@@ -14,7 +14,7 @@ public sealed class LockWindow : Window
         Title = Loc.T("app.name");
         FontFamily = U.Ui; SizeToContent = SizeToContent.WidthAndHeight; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        SetResourceReference(BackgroundProperty, "C.Win");
+        this.SetResourceReference(BackgroundProperty, "C.Win");
         var root = new StackPanel { Width = 400, Margin = new Thickness(36, 32, 36, 30) };
         var logo = new Image { Source = U.AppLogo(160), Width = 84, Height = 84, HorizontalAlignment = HorizontalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
@@ -79,7 +79,7 @@ public sealed class LockWindow : Window
         host.Children.Clear();
         Head(Loc.T("lock.recoveryTitle"), Loc.T("lock.recoveryText"));
         host.Children.Add(Dlg.Label(Loc.T("lock.recoveryCode")));
-        var code = new TextBox { Style = U.S("Field"), FontFamily = new FontFamily("Consolas"), FontSize = 15, CharacterCasing = CharacterCasing.Upper };
+        var code = new TextBox { Style = U.S("Field"), FontFamily = new FontFamily("Consolas, Menlo"), FontSize = 15, CharacterCasing = CharacterCasing.Upper };
         host.Children.Add(code);
         host.Children.Add(Dlg.Label(Loc.T("sec.newPassword")));
         var p1 = Dlg.Pw(); host.Children.Add(p1);

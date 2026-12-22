@@ -115,7 +115,7 @@ public static class Dlg
         var w = Make(owner, 460, out var sp);
         sp.Children.Add(Title(Loc.T("sec.recoveryTitle")));
         sp.Children.Add(Text(Loc.T("sec.recoveryText")));
-        var box = new TextBox { Text = code, IsReadOnly = true, Style = U.S("Field"), FontFamily = new FontFamily("Consolas"), FontSize = 19, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(8, 10, 8, 10) };
+        var box = new TextBox { Text = code, IsReadOnly = true, Style = U.S("Field"), FontFamily = new FontFamily("Consolas, Menlo"), FontSize = 19, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(8, 10, 8, 10) };
         sp.Children.Add(box);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var copied = U.T("", 12, "Sub"); copied.VerticalAlignment = VerticalAlignment.Center; copied.Margin = new Thickness(10, 0, 0, 0);

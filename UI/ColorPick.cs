@@ -82,7 +82,7 @@ public sealed class ColorPick : StackPanel
                 var c = HsvToRgb(h, x / (double)(w - 1), 1 - y / (double)(hh - 1));
                 px[y * w + x] = (255 << 24) | (c.R << 16) | (c.G << 8) | c.B;
             }
-        var b = BitmapSource.Create(w, hh, 96, 96, PixelFormats.Bgra32, null, px, w * 4); b.Freeze(); return b;
+        return U.Pixels(px, w, hh);
     }
 
     static BitmapSource HueImage()
@@ -90,7 +90,7 @@ public sealed class ColorPick : StackPanel
         int w = 220;
         var px = new int[w];
         for (int x = 0; x < w; x++) { var c = HsvToRgb(x / (double)w * 360, 1, 1); px[x] = (255 << 24) | (c.R << 16) | (c.G << 8) | c.B; }
-        var b = BitmapSource.Create(w, 1, 96, 96, PixelFormats.Bgra32, null, px, w * 4); b.Freeze(); return b;
+        return U.Pixels(px, w, 1);
     }
 
     public static Color HsvToRgb(double h, double s, double v)

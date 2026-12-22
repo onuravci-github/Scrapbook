@@ -173,6 +173,9 @@ public static class Backup
         try
         {
             ms.Position = 0;
+#if MAC
+            if (U.Shrink(ms, name, MaxPhoto) is byte[] small) { dst.Write(small); return; }
+#else
             var dec = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             var f = dec.Frames[0];
             if (Math.Max(f.PixelWidth, f.PixelHeight) > MaxPhoto && dec.Frames.Count == 1)
@@ -186,6 +189,7 @@ public static class Backup
                 outMs.Position = 0; outMs.CopyTo(dst);
                 return;
             }
+#endif
         }
         catch (Exception e) { Store.Log("backup photo kept as is: " + e.Message); }
         ms.Position = 0; ms.CopyTo(dst);

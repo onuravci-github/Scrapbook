@@ -1,16 +1,22 @@
 using System.Windows.Documents;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 
 namespace Scrapbook.UI;
 
 /// <summary>Small UI helpers.</summary>
-public static class U
+public static partial class U
 {
+#if MAC
+    public static Color Col(string hex) => Color.Parse(hex);
+#else
     public static Color Col(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+#endif
     public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(Col(hex)); b.Freeze(); return b; }
 
+#if !MAC
     static readonly Dictionary<int, BitmapImage> logos = new();
     /// <summary>The app icon (Assets\Scrapbook-512.png, a WPF resource) decoded at the given pixel width.</summary>
     public static BitmapImage AppLogo(int px)
@@ -25,6 +31,7 @@ public static class U
         b.Freeze();
         return logos[px] = b;
     }
+#endif
     public static SolidColorBrush B(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     public static Brush R(string key) => (Brush)Application.Current.Resources["C." + key];
     public static Style S(string key) => (Style)Application.Current.Resources[key];
@@ -33,10 +40,17 @@ public static class U
     public static FontFamily Hand => Theme.Current.HandFont;
     /// <summary>The theme's card body font.</summary>
     public static FontFamily Body => Theme.Current.BodyFont;
+#if MAC
+    public static double HandK => Theme.Current.HandScale * MacFonts.Scale(Theme.Current.HandName);
+#else
     public static double HandK => Theme.Current.HandScale;
+#endif
     public static double BodyK => Theme.Current.BodyScale;
+#if MAC
+    public static readonly FontFamily Ui = FontFamily.Default;
+#else
     public static readonly FontFamily Ui = new("Segoe UI");
-    public static readonly FontFamily Emoji = new("Segoe UI Emoji");
+#endif
 
     public static void Res(FrameworkElement e, DependencyProperty p, string key) => e.SetResourceReference(p, "C." + key);
 
@@ -72,6 +86,9 @@ public static class U
     }
 
     /// <summary>In-card button: no background; on hover, a semi-transparent highlight that suits the card color.</summary>
+#if MAC
+    public static Style CardButton(bool darkCard) => S(darkCard ? "CardBtnDark" : "CardBtn");
+#else
     public static Style CardButton(bool darkCard)
     {
         var st = new Style(typeof(Button));
@@ -92,6 +109,7 @@ public static class U
         st.Setters.Add(new Setter(UIElement.FocusableProperty, false));
         return st;
     }
+#endif
 
     public static Border Sep(bool vertical = true)
     {
@@ -106,7 +124,7 @@ public static class U
         var b = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(pad), BorderThickness = new Thickness(1), Child = child,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black },
+            Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.35, Color = Colors.Black },
             Margin = new Thickness(8)
         };
         Res(b, Border.BackgroundProperty, "Pop");
@@ -130,6 +148,29 @@ public static class U
     public static void Fade(UIElement e, double to, int ms = 160)
     {
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new QuadraticEase() });
+    }
+
+    /// <summary>The element around this one (visual tree, or logical for text parts).</summary>
+    public static DependencyObject Up(DependencyObject d) =>
+#if MAC
+        Avalonia.VisualTree.VisualExtensions.GetVisualParent(d);
+#else
+        d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+#endif
+
+    /// <summary>A point of one element in the coordinates of another.</summary>
+    public static Point Map(UIElement from, Point p, UIElement to) =>
+#if MAC
+        Avalonia.VisualExtensions.TranslatePoint(from, p, to) ?? default;
+#else
+        from.TranslatePoint(p, to);
+#endif
+
+    /// <summary>A picture from 32-bit ARGB pixels.</summary>
+#if !MAC
+    public static BitmapSource Pixels(int[] argb, int w, int h)
+    {
+        var b = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, argb, w * 4); b.Freeze(); return b;
     }
 
     // ---------------------------------------------------------------- image cache
@@ -202,6 +243,7 @@ public static class U
         }
         catch { return Size.Empty; }
     }
+#endif
 
     public static readonly string[] ImageExt = { ".png", ".jpg", ".jpeg", ".jfif", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico", ".heic", ".avif" };
     public static readonly string[] AudioExt = { ".mp3", ".wav", ".m4a", ".aac", ".wma", ".flac", ".ogg", ".opus" };

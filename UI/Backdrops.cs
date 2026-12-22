@@ -84,15 +84,7 @@ public sealed class Backdrop
     /// <summary>Static image (picker preview, export).</summary>
     public BitmapSource Preview(int w, int h, double t = 20)
     {
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
-        {
-            Render(dc, w, h, t);
-        }
-        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(dv);
-        rtb.Freeze();
-        return rtb;
+        return Grad.Picture(w, h, dc => Render(dc, w, h, t));
     }
 }
 
@@ -102,10 +94,7 @@ public static class Scenes
     static Brush F(string hex) => Pal.Br(hex);
     static Brush V(double y0, double y1, params (string c, double o)[] st)
     {
-        var g = new LinearGradientBrush { StartPoint = new Point(0, y0), EndPoint = new Point(0, y1), MappingMode = BrushMappingMode.Absolute };
-        foreach (var (c, o) in st) g.GradientStops.Add(new GradientStop(U.Col(c), o));
-        g.Freeze();
-        return g;
+        return Grad.Linear(new Point(0, y0), new Point(0, y1), true, st.Select(s => (U.Col(s.c), s.o)).ToArray());
     }
     static double Wrap(double x, double span) => ((x % span) + span) % span;
 
@@ -264,11 +253,7 @@ public static class Scenes
             }
             g.Freeze();
             var col = U.Col(B.c);
-            var br = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            br.GradientStops.Add(new GradientStop(Color.FromArgb(0, col.R, col.G, col.B), 0));
-            br.GradientStops.Add(new GradientStop(Color.FromArgb(95, col.R, col.G, col.B), 0.75));
-            br.GradientStops.Add(new GradientStop(Color.FromArgb(0, col.R, col.G, col.B), 1));
-            br.Freeze();
+            var br = Grad.Linear(new Point(0, 0), new Point(0, 1), false, (Color.FromArgb(0, col.R, col.G, col.B), 0), (Color.FromArgb(95, col.R, col.G, col.B), 0.75), (Color.FromArgb(0, col.R, col.G, col.B), 1));
             dc.DrawGeometry(br, null, g);
         }
         dc.DrawGeometry(F("#2E3A4F"), null, Hills(w, h, h * 0.84, h * 0.08, 3.3, 1.2));
@@ -306,8 +291,7 @@ public static class Scenes
             double tt = t * 0.06;
             var c = new Point(w * (0.25 + 0.5 * (0.5 + 0.5 * Math.Sin(tt * (1 + i * 0.3) + i * 1.7))), h * (0.25 + 0.5 * (0.5 + 0.5 * Math.Cos(tt * (0.8 + i * 0.25) + i * 2.3))));
             var col = U.Col(cols[i]);
-            var br = new RadialGradientBrush(Color.FromArgb(200, col.R, col.G, col.B), Color.FromArgb(0, col.R, col.G, col.B));
-            br.Freeze();
+            var br = Grad.Radial(new Point(0.5, 0.5), 0.5, (Color.FromArgb(200, col.R, col.G, col.B), 0), (Color.FromArgb(0, col.R, col.G, col.B), 1));
             dc.DrawEllipse(br, null, c, m * 0.45, m * 0.45);
         }
     }
@@ -315,7 +299,7 @@ public static class Scenes
     public static void Sea(DrawingContext dc, double w, double h, double t)
     {
         dc.DrawRectangle(V(0, h, ("#D5E6E5", 0), ("#BCD5D5", 0.5), ("#A2C2C3", 1)), null, new Rect(0, 0, w, h));
-        var ray = new LinearGradientBrush(Color.FromArgb(30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90); ray.Freeze();
+        var ray = Grad.Linear(Color.FromArgb(30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90);
         for (int i = 0; i < 4; i++)
         {
             double x = w * (0.15 + i * 0.24) + Math.Sin(t * 0.2 + i) * 20;
@@ -380,10 +364,7 @@ public static class Scenes
     public static void OldPaper(DrawingContext dc, double w, double h, double t)
     {
         dc.DrawRectangle(F("#EFE2C4"), null, new Rect(0, 0, w, h));
-        var vig = new RadialGradientBrush { GradientOrigin = new Point(0.5, 0.45), Center = new Point(0.5, 0.45), RadiusX = 0.75, RadiusY = 0.75 };
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(0, 150, 110, 60), 0.55));
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(70, 150, 110, 60), 1));
-        vig.Freeze();
+        var vig = Grad.Radial(new Point(0.5, 0.45), 0.75, (Color.FromArgb(0, 150, 110, 60), 0.55), (Color.FromArgb(70, 150, 110, 60), 1));
         dc.DrawRectangle(vig, null, new Rect(0, 0, w, h));
         double m = Math.Min(w, h);
         var p = new Pen(new SolidColorBrush(Color.FromArgb(26, 120, 80, 40)), m * 0.008); p.Freeze();
@@ -396,24 +377,19 @@ public static class Scenes
         dc.DrawRectangle(F("#DCC6A6"), null, new Rect(0, 0, w, h));
         if (corkTile == null)
         {
-            var dg = new DrawingGroup();
-            dg.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 90, 90))));
-            var rnd = new Random(5);
-            for (int i = 0; i < 70; i++)
+            corkTile = Grad.Tile(90, 90, tile =>
             {
-                double r = 0.8 + rnd.NextDouble() * rnd.NextDouble() * 2.6;
-                var c = rnd.NextDouble() < 0.6 ? Color.FromArgb(85, 160, 125, 85) : Color.FromArgb(85, 240, 222, 195);
-                dg.Children.Add(new GeometryDrawing(new SolidColorBrush(c), null, new EllipseGeometry(new Point(rnd.NextDouble() * 90, rnd.NextDouble() * 90), r, r * (0.7 + rnd.NextDouble() * 0.5))));
-            }
-            var b = new DrawingBrush(dg) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 90, 90), ViewportUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 90, 90), ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.None };
-            b.Freeze();
-            corkTile = b;
+                var rnd = new Random(5);
+                for (int i = 0; i < 70; i++)
+                {
+                    double r = 0.8 + rnd.NextDouble() * rnd.NextDouble() * 2.6;
+                    var c = rnd.NextDouble() < 0.6 ? Color.FromArgb(85, 160, 125, 85) : Color.FromArgb(85, 240, 222, 195);
+                    tile.DrawEllipse(new SolidColorBrush(c), null, new Point(rnd.NextDouble() * 90, rnd.NextDouble() * 90), r, r * (0.7 + rnd.NextDouble() * 0.5));
+                }
+            });
         }
         dc.DrawRectangle(corkTile, null, new Rect(0, 0, w, h));
-        var vig = new RadialGradientBrush { RadiusX = 0.8, RadiusY = 0.8 };
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(0, 90, 55, 20), 0.6));
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(30, 90, 60, 30), 1));
-        vig.Freeze();
+        var vig = Grad.Radial(new Point(0.5, 0.5), 0.8, (Color.FromArgb(0, 90, 55, 20), 0.6), (Color.FromArgb(30, 90, 60, 30), 1));
         dc.DrawRectangle(vig, null, new Rect(0, 0, w, h));
     }
 
@@ -423,10 +399,7 @@ public static class Scenes
         var p = new Pen(new SolidColorBrush(Color.FromArgb(10, 255, 255, 255)), Math.Min(w, h) * 0.09) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }; p.Freeze();
         dc.DrawLine(p, new Point(w * 0.12, h * 0.25), new Point(w * 0.55, h * 0.18));
         dc.DrawLine(p, new Point(w * 0.40, h * 0.70), new Point(w * 0.88, h * 0.62));
-        var vig = new RadialGradientBrush { RadiusX = 0.8, RadiusY = 0.8 };
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.55));
-        vig.GradientStops.Add(new GradientStop(Color.FromArgb(70, 0, 0, 0), 1));
-        vig.Freeze();
+        var vig = Grad.Radial(new Point(0.5, 0.5), 0.8, (Color.FromArgb(0, 0, 0, 0), 0.55), (Color.FromArgb(70, 0, 0, 0), 1));
         dc.DrawRectangle(vig, null, new Rect(0, 0, w, h));
     }
 }

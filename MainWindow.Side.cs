@@ -107,11 +107,7 @@ public sealed partial class MainWindow
             int v = f > 0.5 ? 255 : 0;
             px[i] = (a << 24) | (v << 16) | (v << 8) | v;
         }
-        var bmp = System.Windows.Media.Imaging.BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgra32, null, px, n * 4);
-        bmp.Freeze();
-        coverGrain = new ImageBrush(bmp) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, n, n), ViewportUnits = BrushMappingMode.Absolute };
-        coverGrain.Freeze();
-        return coverGrain;
+        return coverGrain = Grad.Tile(U.Pixels(px, n, n));
     }
 
     static DockPanel RowContent(string icon, string text, UIElement right, Brush iconBrush = null)
@@ -338,8 +334,10 @@ public sealed partial class MainWindow
 
     // ---- semi-transparent copy of the row next to the cursor while dragging
     Popup dragGhost;
+#if !MAC
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     struct POINT { public int X, Y; }
+#endif
 
     void DragSource(Button b, Func<DataObject> data, Func<(string text, string icon, Brush brush)> look)
     {
@@ -357,22 +355,37 @@ public sealed partial class MainWindow
             box.SetResourceReference(Border.BorderBrushProperty, "C.Accent");
             box.SetResourceReference(TextElement.ForegroundProperty, "C.CoverInk");
             TextElement.SetFontFamily(box, U.Ui);
+#if MAC
+            dragGhost = new Popup { PlacementTarget = this, Placement = PlacementMode.Relative, Child = box, IsHitTestVisible = false };
+#else
             dragGhost = new Popup { AllowsTransparency = true, Placement = PlacementMode.AbsolutePoint, Child = box, IsHitTestVisible = false };
+#endif
             MoveGhost();
             dragGhost.IsOpen = true;
+#if MAC
+            try { DragDrop.DoDragDrop(b, data(), MoveGhost); }
+            finally { dragGhost.IsOpen = false; dragGhost = null; }
+        };
+#else
             b.GiveFeedback += Feedback;
             try { DragDrop.DoDragDrop(b, data(), DragDropEffects.Move); }
             finally { b.GiveFeedback -= Feedback; dragGhost.IsOpen = false; dragGhost = null; }
         };
         void Feedback(object o, GiveFeedbackEventArgs e) => MoveGhost();
+#endif
     }
 
     void MoveGhost()
     {
+#if MAC
+        if (dragGhost == null) return;
+        var pt = Mouse.GetPosition(this);
+#else
         if (dragGhost == null || !GetCursorPos(out var p)) return;
         var src = PresentationSource.FromVisual(this);
         var m = src?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
         var pt = m.Transform(new Point(p.X, p.Y));
+#endif
         dragGhost.HorizontalOffset = pt.X + 14;
         dragGhost.VerticalOffset = pt.Y + 8;
     }
@@ -457,7 +470,7 @@ public sealed partial class MainWindow
     Button FindRow(Section s)
     {
         foreach (StackPanel sp in tree.Children.OfType<StackPanel>())
-            if (sp.Children.Count > 0 && sp.Children[0] is Button b && b.ContextMenu != null && Book.Sections.IndexOf(s) == tree.Children.OfType<StackPanel>().ToList().IndexOf(sp)) return b;
+            if (sp.Children.Count > 0 && sp.Children[0] is Grid { Children: [Button b, ..] } && b.ContextMenu != null && Book.Sections.IndexOf(s) == tree.Children.OfType<StackPanel>().ToList().IndexOf(sp)) return b;
         return null;
     }
 

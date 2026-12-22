@@ -27,8 +27,8 @@ public sealed partial class MainWindow : Window, IBoardHost
         FontSize = 13;
         UseLayoutRounding = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-        SetResourceReference(BackgroundProperty, "C.Win");
-        SetResourceReference(ForegroundProperty, "C.Ink");
+        this.SetResourceReference(BackgroundProperty, "C.Win");
+        this.SetResourceReference(ForegroundProperty, "C.Ink");
         // window/taskbar icon: WPF uses the exe icon (app.ico, <ApplicationIcon>) when Icon is not set
         MinWidth = 760; MinHeight = 480;
         Width = Cfg.W; Height = Cfg.H;
@@ -55,8 +55,8 @@ public sealed partial class MainWindow : Window, IBoardHost
         saveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         saveTimer.Tick += (s, e) => { saveTimer.Stop(); SaveNow(false); };
 
-        PreviewKeyDown += OnWinKey;
-        PreviewKeyUp += (s, e) => { if (e.Key == Key.Space) Board.SetSpace(false); };
+        this.PreviewKeyDown += OnWinKey;
+        this.PreviewKeyUp += (s, e) => { if (e.Key == Key.Space) Board.SetSpace(false); };
         StateChanged += (s, e) => { if (WindowState == WindowState.Minimized) EnterBackground(); Board.RefreshMotion(); };
         Activated += (s, e) => Board.RefreshMotion();
         Deactivated += (s, e) => Board.RefreshMotion();
@@ -64,11 +64,14 @@ public sealed partial class MainWindow : Window, IBoardHost
         SourceInitialized += (s, e) =>
         {
             Native.DarkTitle(this, Theme.Current.Dark);
+#if !MAC
             System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(NoAltMenu);
+#endif
         };
         Theme.Changed += () => { Native.DarkTitle(this, Theme.Current.Dark); Board.ApplyStyle(); Board.UpdateOverlay(); RebuildSide(); };
     }
 
+#if !MAC
     /// <summary>
     /// Pressing and releasing Alt alone makes Windows enter the (invisible) system-menu mode: mouse input then goes to the
     /// menu loop, so a middle-button pan "freezes" until the button is released. Swallow that keyboard menu activation
@@ -87,6 +90,7 @@ public sealed partial class MainWindow : Window, IBoardHost
         if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_KEYMENU && lParam == IntPtr.Zero) handled = true;
         return IntPtr.Zero;
     }
+#endif
 
     public void Open(Notebook nb)
     {
@@ -225,6 +229,10 @@ public sealed partial class MainWindow : Window, IBoardHost
         if (ctrl && key == Key.OemBackslash || ctrl && key == Key.Oem5) { e.Handled = true; ToggleSide(); return; }
         if (ctrl && key == Key.T && (Keyboard.Modifiers & ModifierKeys.Shift) != 0) { e.Handled = true; OpenDay(DateTime.Today); return; }
         if (ctrl && key == Key.N && (Keyboard.Modifiers & ModifierKeys.Shift) != 0) { e.Handled = true; NewPage(Book.SectionOf(Cur) ?? Book.Sections[0]); return; }
+#if MAC   // Mac keyboards: no page keys, F1 is the screen brightness
+        if (ctrl && key == Key.Oem2) { e.Handled = true; ShowHelp(); return; }
+        if (ctrl && (Keyboard.Modifiers & ModifierKeys.Alt) != 0 && (key is Key.Up or Key.Down)) { e.Handled = true; StepPage(key == Key.Down ? 1 : -1); return; }
+#endif
         if (key == Key.F1) { e.Handled = true; ShowHelp(); return; }
         if (ctrl && key == Key.PageDown || ctrl && key == Key.PageUp) { e.Handled = true; StepPage(key == Key.PageDown ? 1 : -1); return; }
         // canvas shortcuts: only when focus is not in a text box
@@ -236,7 +244,7 @@ public sealed partial class MainWindow : Window, IBoardHost
 
     static bool IsInside(DependencyObject d, DependencyObject parent)
     {
-        for (; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d)) if (d == parent) return true;
+        for (; d != null; d = U.Up(d)) if (d == parent) return true;
         return false;
     }
 

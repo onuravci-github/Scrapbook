@@ -1,5 +1,7 @@
 using SPath = System.Windows.Shapes.Path;
+#if !MAC
 using System.Windows.Data;
+#endif
 using System.Windows.Shapes;
 
 namespace Scrapbook.UI;
@@ -152,13 +154,20 @@ public static class Icons
             Width = 24, Height = 24, Stretch = Stretch.None, SnapsToDevicePixels = false
         };
         if (brush != null) { p.Stroke = brush; if (filled) p.Fill = brush; }
-        else
-        {
-            var bind = new Binding("Foreground") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Control), 1), FallbackValue = Brushes.Gray };
-            p.SetBinding(Shape.StrokeProperty, bind);
-            if (filled) p.SetBinding(Shape.FillProperty, new Binding("Foreground") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Control), 1), FallbackValue = Brushes.Gray });
-        }
+        else FollowText(p, filled);
         return new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 24, Height = 24, Children = { p } }, IsHitTestVisible = false };
+    }
+
+    /// <summary>The line (and fill) takes the text color of the control the shape sits in.</summary>
+    public static void FollowText(Shape p, bool fill = false)
+    {
+#if MAC
+        MacDraw.FollowText(p, fill);
+#else
+        Binding B() => new("Foreground") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Control), 1), FallbackValue = Brushes.Gray };
+        p.SetBinding(Shape.StrokeProperty, B());
+        if (fill) p.SetBinding(Shape.FillProperty, B());
+#endif
     }
 
     public static readonly string[] SectionIcons = { "book", "calendar", "cloud", "bulb", "check", "film", "music", "heart", "star", "chat", "home", "work", "plane", "cart", "game", "leaf", "coffee", "camera", "user", "target", "pin", "sparkle" };

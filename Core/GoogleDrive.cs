@@ -88,7 +88,6 @@ public static class GoogleDrive
     static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(60);
     static readonly TimeSpan ChunkTimeout = TimeSpan.FromMinutes(10);
     static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
-    static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Creaps.Scrapbook.google");
     static readonly Regex IdPattern = new("^[A-Za-z0-9_-]{1,256}$", RegexOptions.CultureInvariant);
 
     static readonly HttpClient http = new(new SocketsHttpHandler
@@ -439,7 +438,7 @@ public static class GoogleDrive
         if (!File.Exists(f)) return null;
         try
         {
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(f), Entropy, DataProtectionScope.CurrentUser));
+            return Encoding.UTF8.GetString(Dpapi.Unprotect(File.ReadAllBytes(f), "google"));
         }
         catch (CryptographicException)
         {
@@ -454,7 +453,7 @@ public static class GoogleDrive
         var f = TokenFile;
         Directory.CreateDirectory(Path.GetDirectoryName(f));
         var tmp = f + ".tmp";
-        File.WriteAllBytes(tmp, ProtectedData.Protect(Encoding.UTF8.GetBytes(refresh), Entropy, DataProtectionScope.CurrentUser));
+        File.WriteAllBytes(tmp, Dpapi.Protect(Encoding.UTF8.GetBytes(refresh), "google"));
         File.Move(tmp, f, true);
     }
 

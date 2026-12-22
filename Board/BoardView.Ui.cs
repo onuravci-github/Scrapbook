@@ -1,5 +1,6 @@
 using System.Windows.Documents;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace Scrapbook.Board;
@@ -116,7 +117,7 @@ public sealed partial class BoardView
         var b = new Border
         {
             Child = child, CornerRadius = new CornerRadius(14), Padding = new Thickness(pad), BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.28, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance }
+            Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.28, RenderingBias = RenderingBias.Performance }
         };
         b.SetResourceReference(Border.BackgroundProperty, "C.Pop");
         b.SetResourceReference(Border.BorderBrushProperty, "C.PopLine");
@@ -157,7 +158,7 @@ public sealed partial class BoardView
         dockPanel.Children.Add(A("link", Loc.T("kind.link"), Kind.Link));
         dockPanel.Children.Add(A("file", Loc.T("kind.file"), Kind.File));
         dockPanel.Children.Add(A("frame", Loc.T("kind.frame"), Kind.Frame));
-        Button P(string icon, string tip, Func<Button, System.Windows.Controls.Primitives.Popup> open)
+        Button P(string icon, string tip, Func<Button, Popup> open)
         {
             Button b = null;
             b = U.IconBtn(icon, tip, () => { HideGhost(); open(b); }, 19);
@@ -411,7 +412,7 @@ public sealed partial class BoardView
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         var cols = mark ? new[] { null, "#80FFE45C", "#8094E8A0", "#80FFB0C8", "#8090CDFF", "#80FFC285" } : new[] { null, "#D23A3A", "#2F6FD6", "#3D8A22", "#E57A1F", "#7048C8", "#8A7F70" };
-        System.Windows.Controls.Primitives.Popup pop = null;
+        Popup pop = null;
         foreach (var c in cols)
         {
             var cc = c;
@@ -427,7 +428,7 @@ public sealed partial class BoardView
     void StylePopup(FrameworkElement at, (string id, string name)[] styles)
     {
         var sp = new StackPanel { MinWidth = 150 };
-        System.Windows.Controls.Primitives.Popup pop = null;
+        Popup pop = null;
         foreach (var (id, name) in styles)
         {
             var b = new Button { Style = U.S("MenuRow"), Content = new TextBlock { Text = name, FontWeight = (Sel[0].It.Style ?? styles[0].id) == id ? FontWeights.Bold : FontWeights.Normal } };
@@ -507,7 +508,7 @@ public sealed partial class BoardView
 }
 
 /// <summary>Minimap: the page's cards + the visible area. Click/drag: go there.</summary>
-public sealed class Minimap : FrameworkElement
+public sealed class Minimap : Drawn
 {
     readonly BoardView b;
     public Minimap(BoardView board) { b = board; Cursor = Cursors.Hand; }

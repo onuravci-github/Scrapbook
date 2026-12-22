@@ -299,12 +299,14 @@ public static class RecoveryCode
     }
 }
 
+#if !MAC   // Mac\Platform\Dpapi.cs: the same calls on the macOS Keychain
 /// <summary>Windows DPAPI (current user) for keys remembered on this PC and for the Google refresh token.</summary>
 public static class Dpapi
 {
     public static byte[] Protect(byte[] data, string purpose) => ProtectedData.Protect(data, Encoding.UTF8.GetBytes("Creaps.Scrapbook." + purpose), DataProtectionScope.CurrentUser);
     public static byte[] Unprotect(byte[] data, string purpose) => ProtectedData.Unprotect(data, Encoding.UTF8.GetBytes("Creaps.Scrapbook." + purpose), DataProtectionScope.CurrentUser);
 }
+#endif
 
 /// <summary>
 /// Notebook encryption. keys.json in the notebook folder holds the wrapped data key; notebook.json, its .bak, the daily

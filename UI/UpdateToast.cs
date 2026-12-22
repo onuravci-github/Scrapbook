@@ -1,6 +1,9 @@
+#if !MAC
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+#endif
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace Scrapbook.UI;
@@ -26,14 +29,7 @@ public sealed class UpdateToast : Window
 
         var ink = Pal.Br("#3A3226");
         var paper = new Grid();
-        var lines = new DrawingBrush
-        {
-            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 10, 24), ViewportUnits = BrushMappingMode.Absolute,
-            Viewbox = new Rect(0, 0, 10, 24), ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.None,
-            Drawing = new DrawingGroup { Children = {
-                new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 10, 24))),
-                new GeometryDrawing(null, new Pen(Pal.Br("#2A708DB8"), 1), new LineGeometry(new Point(0, 23.5), new Point(10, 23.5))) } }
-        };
+        var lines = Grad.Tile(10, 24, dc => dc.DrawLine(new Pen(Pal.Br("#2A708DB8"), 1), new Point(0, 23.5), new Point(10, 23.5)));
         paper.Children.Add(new Rectangle { Fill = lines, Margin = new Thickness(0, 30, 0, 0) });
         paper.Children.Add(new Rectangle { Width = 1.5, Fill = Pal.Br("#66E06A6A"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(86, 0, 0, 0) });
 
@@ -73,7 +69,7 @@ public sealed class UpdateToast : Window
         var card = new Border
         {
             Background = Pal.Br("#FBF6EA"), CornerRadius = new CornerRadius(14), Child = paper, BorderBrush = Pal.Br("#E6DAC2"), BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Opacity = 0.35 }
+            Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Opacity = 0.35 }
         };
         var tape = new Border { Width = 110, Height = 26, Background = Pal.Br("#B89FD3F5"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -12, 0, 0), RenderTransform = new RotateTransform(2.5), RenderTransformOrigin = new Point(0.5, 0.5) };
         var root = new Grid { Margin = new Thickness(18, 22, 18, 18) };
@@ -87,9 +83,11 @@ public sealed class UpdateToast : Window
         // it has actions: stays for a while; hovering pauses the timer
         hide = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         hide.Tick += (s, e) => { hide.Stop(); Dismiss(); };
-        MouseEnter += (s, e) => hide.Stop();
-        MouseLeave += (s, e) => hide.Start();
+        this.MouseEnter += (s, e) => hide.Stop();
+        this.MouseLeave += (s, e) => hide.Start();
+#if !MAC
         SourceInitialized += (s, e) => NoActivate();
+#endif
         Loaded += (s, e) => { Place(); Appear(); hide.Start(); };
     }
 
@@ -112,6 +110,9 @@ public sealed class UpdateToast : Window
     static Button Btn(string text, bool primary, Action a)
     {
         var b = new Button { Content = text, Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, Focusable = false, FontSize = 13, FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal };
+#if MAC
+        b.Style = U.S("PaperBtn"); b.Background = primary ? Pal.Br("#E8823A") : Pal.Br("#EFE4CE");
+#else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border));
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
@@ -122,11 +123,13 @@ public sealed class UpdateToast : Window
         f.AppendChild(cp);
         t.VisualTree = f;
         b.Template = t;
+#endif
         b.Foreground = primary ? Brushes.White : Pal.Br("#5A4A36");
         b.Click += (s, e) => a();
         return b;
     }
 
+#if !MAC
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
 
@@ -137,21 +140,25 @@ public sealed class UpdateToast : Window
         var h = new WindowInteropHelper(this).Handle;
         SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
     }
+#endif
 
     void Place()
     {
         var wa = SystemParameters.WorkArea;
-        double y = wa.Bottom - 4;
-        foreach (var t in Application.Current.Windows.OfType<AlarmToast>()) y -= t.ActualHeight - 6;   // stack above open reminders
+        double used = Application.Current.Windows.OfType<AlarmToast>().Sum(t => t.ActualHeight - 6);   // next to open reminders
         Left = wa.Right - ActualWidth - 4;
-        Top = y - ActualHeight;
+#if MAC
+        Top = wa.Top + 4 + used;
+#else
+        Top = wa.Bottom - 4 - used - ActualHeight;
+#endif
     }
 
     void Appear()
     {
         if (!SystemParameters.ClientAreaAnimation) { Opacity = 1; ((TranslateTransform)slide.RenderTransform).X = 0; return; }   // "reduce motion"
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(260)));
+        this.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(260)));
         ((TranslateTransform)slide.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease });
     }
 
@@ -171,7 +178,7 @@ public sealed class UpdateToast : Window
         if (!SystemParameters.ClientAreaAnimation) { Close(); return; }
         var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
         a.Completed += (s, e) => Close();
-        BeginAnimation(OpacityProperty, a);
+        this.BeginAnimation(OpacityProperty, a);
     }
 
     public static void CloseCurrent() => current?.Close();

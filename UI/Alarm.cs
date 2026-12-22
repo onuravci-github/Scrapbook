@@ -1,6 +1,9 @@
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+#if !MAC
 using NAudio.Wave;
+#endif
 using SPath = System.Windows.Shapes.Path;
 
 namespace Scrapbook.UI;
@@ -8,10 +11,12 @@ namespace Scrapbook.UI;
 /// <summary>Soft "ding-dong" chime (synthesized in code, no sound file needed).</summary>
 public static class Chime
 {
-    static byte[] data;
+    static float[] data;
+#if !MAC
     static WaveOutEvent wo;
+#endif
 
-    static byte[] Make()
+    static float[] Make()
     {
         const int sr = 44100;
         double len = 2.6;
@@ -33,9 +38,7 @@ public static class Chime
         Strike(0.28, 987.8, 0.16);    // B
         Strike(0.95, 1318.5, 0.12);
         Strike(1.23, 987.8, 0.12);
-        var bytes = new byte[buf.Length * 4];
-        Buffer.BlockCopy(buf, 0, bytes, 0, bytes.Length);
-        return bytes;
+        return buf;
     }
 
     public static double Volume = 0.5;
@@ -45,17 +48,23 @@ public static class Chime
         try
         {
             data ??= Make();
+#if MAC
+            Sound.PlayPcm(data, 44100, Math.Clamp(Volume * Volume, 0, 1));
+#else
+            var bytes = new byte[data.Length * 4];
+            Buffer.BlockCopy(data, 0, bytes, 0, bytes.Length);
             wo?.Dispose();
             wo = new WaveOutEvent { Volume = (float)Math.Clamp(Volume * Volume, 0, 1) };
-            wo.Init(new RawSourceWaveStream(new MemoryStream(data), WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)));
+            wo.Init(new RawSourceWaveStream(new MemoryStream(bytes), WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)));
             wo.Play();
+#endif
         }
         catch (Exception e) { Store.Log("chime: " + e.Message); }
     }
 }
 
 /// <summary>Small volume slider: set by click/drag, mouse wheel steps ±5%.</summary>
-public sealed class VolumeBar : FrameworkElement
+public sealed class VolumeBar : Drawn
 {
     double val = 0.5;
     public Brush Fg = Brushes.Gray, Fill = Brushes.Orange;
@@ -106,14 +115,7 @@ public sealed class AlarmToast : Window
         var ink = Pal.Br("#3A3226");
         var paper = new Grid();
         // paper: ruled lines + margin line
-        var lines = new DrawingBrush
-        {
-            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 10, 26), ViewportUnits = BrushMappingMode.Absolute,
-            Viewbox = new Rect(0, 0, 10, 26), ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.None,
-            Drawing = new DrawingGroup { Children = {
-                new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 10, 26))),
-                new GeometryDrawing(null, new Pen(Pal.Br("#33708DB8"), 1), new LineGeometry(new Point(0, 25.5), new Point(10, 25.5))) } }
-        };
+        var lines = Grad.Tile(10, 26, dc => dc.DrawLine(new Pen(Pal.Br("#33708DB8"), 1), new Point(0, 25.5), new Point(10, 25.5)));
         paper.Children.Add(new Rectangle { Fill = lines, Margin = new Thickness(0, 30, 0, 0) });
         paper.Children.Add(new Rectangle { Width = 1.5, Fill = Pal.Br("#66E06A6A"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(86, 0, 0, 0) });
 
@@ -146,7 +148,7 @@ public sealed class AlarmToast : Window
         card = new Border
         {
             Background = Pal.Br("#FBF6EA"), CornerRadius = new CornerRadius(14), Child = paper, ClipToBounds = false, BorderBrush = Pal.Br("#E6DAC2"), BorderThickness = new Thickness(1),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Opacity = 0.35 }
+            Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 5, Opacity = 0.35 }
         };
         // washi tape
         var tape = new Border { Width = 110, Height = 26, Background = Pal.Br("#B8F5B7C8"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -12, 0, 0), RenderTransform = new RotateTransform(-3), RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -158,12 +160,14 @@ public sealed class AlarmToast : Window
         root.RenderTransform = new TranslateTransform(60, 0);
         Opacity = 0;
         Loaded += (s, e) => { Place(); Appear(); };
-        MouseLeftButtonDown += (s, e) => { if (e.OriginalSource is not Button) { } };
     }
 
     static Button Btn(string text, bool primary, Action a)
     {
         var b = new Button { Content = text, Padding = new Thickness(14, 6, 14, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Focusable = false, FontSize = 13, FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal };
+#if MAC
+        b.Style = U.S("PaperBtn"); b.Background = primary ? Pal.Br("#E8823A") : Pal.Br("#EFE4CE");
+#else
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border));
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
@@ -174,6 +178,7 @@ public sealed class AlarmToast : Window
         f.AppendChild(cp);
         t.VisualTree = f;
         b.Template = t;
+#endif
         b.Foreground = primary ? Brushes.White : Pal.Br("#5A4A36");
         b.Click += (s, e) => a();
         return b;
@@ -208,16 +213,20 @@ public sealed class AlarmToast : Window
     void Place()
     {
         var wa = SystemParameters.WorkArea;
+        Left = wa.Right - ActualWidth - 4;
+#if MAC   // notifications belong under the menu bar
+        Top = wa.Top + 4 + open.Where(t => t != this).Sum(t => t.ActualHeight - 6);
+#else
         double y = wa.Bottom - 4;
         foreach (var t in open.Where(t => t != this)) y -= t.ActualHeight - 6;
-        Left = wa.Right - ActualWidth - 4;
         Top = y - ActualHeight;
+#endif
     }
 
     void Appear()
     {
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(260)));
+        this.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(260)));
         ((TranslateTransform)slide.RenderTransform).BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease });
     }
 
@@ -245,7 +254,7 @@ public sealed class AlarmToast : Window
     {
         var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
         a.Completed += (s, e) => Close();
-        BeginAnimation(OpacityProperty, a);
+        this.BeginAnimation(OpacityProperty, a);
     }
 
     public static void CloseAll() { foreach (var t in open.ToList()) t.Close(); }
