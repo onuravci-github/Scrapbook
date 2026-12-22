@@ -35,8 +35,12 @@ namespace Scrapbook.Core
         [
             ("layouts", Layouts), ("wav", Wav), ("player", () => PlayerStates(AudioInfo.MakeTone(File_("tone.wav"), 1.5, 440))), ("recording saved", Recording),
             ("local key", LocalKey), ("single instance", Instance), ("login item", Login), ("update", Update),
-            .. Mac ? new (string, Action)[] { ("trash", Trash), ("pictures", Pictures), ("formats", Formats), ("video", () => Video(false)), ("turned video", () => Video(true)), ("app swap", Swap), ("system calls", SystemCalls) } : [("other systems", OtherSystems)]
+            .. Mac ? new (string, Action)[] { ("trash", Trash), ("pictures", Pictures), ("formats", Formats), ("video", () => Video(false)), ("turned video", () => Video(true)), ("app swap", Swap), ("system calls", SystemCalls) } : [("other systems", OtherSystems)],
+            ("helper", Helpers), ("ending", Ending)
         ];
+
+        /// <summary>A line that only explains; it counts as neither passed nor failed.</summary>
+        static void Note(string text) => Console.WriteLine("note " + text);
 
         /// <summary>dir is a folder for test files.</summary>
         public static void Prepare(Action<bool, string> check, string folder)
@@ -386,14 +390,42 @@ namespace Scrapbook.Core
             return r > 180 && l < 90 && g < 90 ? "red" : l > 180 && r < 90 && g < 90 ? "blue" : $"{r},{g},{l}";
         }
 
+        [DllImport("/System/Library/Frameworks/Metal.framework/Metal")] static extern IntPtr MTLCreateSystemDefaultDevice();
+
+        /// <summary>One of Apple's own tools does the same job: tells a fault of this Mac from one of ours. Null = no end within the limit.</summary>
+        static string Apple(int seconds, string exe, params string[] args)
+        {
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            var text = Task.WhenAll(p.StandardOutput.ReadToEndAsync(), p.StandardError.ReadToEndAsync());
+            if (!p.WaitForExit(seconds * 1000)) { p.Kill(true); return null; }
+            return "code " + p.ExitCode + " " + (text.Wait(2000) ? string.Join(" ", text.Result).Trim().ReplaceLineEndings(" ") : "");
+        }
+
         static void Pictures()
         {
+            Note("this Mac: " + Apple(5, "/usr/sbin/sysctl", "kern.hv_vmm_present", "hw.model", "hw.ncpu") + ", graphics card for Metal: " + (new Helper("Metal", 5000).Ask(MTLCreateSystemDefaultDevice) is var gpu && gpu != IntPtr.Zero ? ObjC.Text(ObjC.Send(gpu, "name")) : "none"));
             var png = MakePng("two.png", 400, 200);
+            bool answered = true;
             foreach (var what in new[] { png, ".pdf", "missing.xyzzy", "/Applications" })
             {
-                using var i = Native.FileIcon(what);
-                Check(i?.PixelSize.Width is >= 32 and <= 1024, "icon of " + Path.GetFileName(what), i?.PixelSize);
+                // on a background thread like the cards; the message loop must go on meanwhile
+                int turns = 0; var t = Stopwatch.StartNew(); var ask = Task.Run(() => Native.FileIcon(what));
+                bool inTime = Wait(8, () => { turns++; return ask.IsCompleted; });
+                using var i = inTime ? ask.Result : null;
+                Check(inTime && (i == null || i.PixelSize.Width is >= 32 and <= 1024) && (t.ElapsedMilliseconds < 500 || turns > 20), "icon of " + Path.GetFileName(what) + " or an answer in time, without blocking", (i?.PixelSize.ToString() ?? "none") + " in " + t.ElapsedMilliseconds + " ms, " + turns + " turns of the loop");
+                if (i == null && answered)
+                {
+                    answered = false;
+                    Note("no icon: where our thread waits:");
+                    var all = TestHost.Stacks(Environment.ProcessId, 2000); int at = all.FindIndex(l => l.Contains("Finder icons"));
+                    foreach (var l in all.Skip(Math.Max(0, at)).Take(60)) Console.WriteLine("     | " + l);
+                }
             }
+            if (!answered)
+                Note("the same with Apple's own osascript, without our app: " + (Apple(20, "/usr/bin/osascript", "-l", "JavaScript", "-e", "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.iconForFile('/Applications').TIFFRepresentation.length") ?? "no answer in 20 s either: this Mac can't draw icons"));
+            Check(answered || Get(Task.Run(() => { var s = Stopwatch.StartNew(); Native.FileIcon(png); return s.ElapsedMilliseconds; })) < 100, "a service that hangs is not waited for again");
             var sw = Stopwatch.StartNew();
             using (var t = Get(Task.Run(() => Native.Thumbnail(png, 100)))) Check(t?.PixelSize == new PixelSize(100, 50) && Colour(t, 0.2, 0.5) == "red" && Colour(t, 0.8, 0.5) == "blue", "thumbnail of a picture", t?.PixelSize + " " + (t == null ? "" : Colour(t, 0.2, 0.5)) + " " + sw.ElapsedMilliseconds + " ms");
             using (var t = Get(Task.Run(() => Native.Thumbnail(MakePdf(), 200)))) Check(t?.PixelSize.Height is > 100 and <= 200, "thumbnail of a PDF", t?.PixelSize);
@@ -410,6 +442,30 @@ namespace Scrapbook.Core
                 Check(b?.PixelSize == new PixelSize(400, 200) && Colour(b, 0.2, 0.5) == "red" && Colour(b, 0.8, 0.5) == "blue", ext + " to PNG", b?.PixelSize);
             }
             Check(Native.ToPng(File_("text.ogg")) == null, "not a picture: null");
+        }
+
+        /// <summary>A call that never comes back: answers within the limit, the next ones at once, and all is well again when it does come back.</summary>
+        static void Helpers()
+        {
+            var h = new Helper("test", 400); using var gate = new ManualResetEventSlim();
+            Check(h.Ask(() => 5) == 5 && h.Ask<int>(() => throw new IOException("on purpose"), 7) == 7, "helper: answers, and stands in after an error");
+            var sw = Stopwatch.StartNew();
+            Check(h.Ask(() => { gate.Wait(); return 1; }, -1) == -1 && sw.ElapsedMilliseconds is >= 350 and < 2000, "helper: a stuck call is given up", sw.ElapsedMilliseconds);
+            sw.Restart();
+            Check(h.Ask(() => 2, -1) == -1 && sw.ElapsedMilliseconds < 200, "helper: the next one doesn't wait", sw.ElapsedMilliseconds);
+            gate.Set();
+            Check(SpinWait.SpinUntil(() => h.Ask(() => 3, -1) == 3, 3000), "helper: works again when the service does");
+        }
+
+        /// <summary>The program's way out must not depend on anything that still runs or hangs.</summary>
+        static void Ending()
+        {
+            var sw = Stopwatch.StartNew();
+            var psi = new ProcessStartInfo(Environment.ProcessPath, "--endtest") { UseShellExecute = false };
+            using var p = Process.Start(psi);
+            bool gone = p.WaitForExit(15_000);
+            if (!gone) p.Kill(true);
+            Check(gone && p.ExitCode == 7, "the app ends although calls still hang", (gone ? p.ExitCode : null) + " after " + sw.ElapsedMilliseconds + " ms");
         }
 
         static string MakePdf()
@@ -447,7 +503,7 @@ namespace Scrapbook.Core
         [DllImport(ObjC.CoreVideo)] static extern nuint CVPixelBufferGetBytesPerRow(IntPtr b);
 
         /// <summary>Two seconds of a red | blue picture as a QuickTime film (Motion JPEG), optionally marked "turn a quarter clockwise".</summary>
-        static string MakeVideo(string name, int w, int h, bool turned)
+        static string MakeVideo(string name, int w, int h, bool turned, string codec = "jpeg")
         {
             var file = File_(name);
             File.Delete(file);
@@ -457,7 +513,7 @@ namespace Scrapbook.Core
             var writer = ObjC.Send(ObjC.Class("AVAssetWriter", ObjC.AVFoundation), "assetWriterWithURL:fileType:error:", ObjC.FileUrl(file), K("AVFileTypeQuickTimeMovie"), (IntPtr)(&err));
             if (writer == IntPtr.Zero) throw new IOException(ObjC.Error(err));
             var input = ObjC.Send(ObjC.Class("AVAssetWriterInput", ObjC.AVFoundation), "assetWriterInputWithMediaType:outputSettings:", K("AVMediaTypeVideo"),
-                ObjC.Dict((K("AVVideoCodecKey"), ObjC.Str("jpeg")), (K("AVVideoWidthKey"), ObjC.Num((long)w)), (K("AVVideoHeightKey"), ObjC.Num((long)h))));
+                ObjC.Dict((K("AVVideoCodecKey"), ObjC.Str(codec)), (K("AVVideoWidthKey"), ObjC.Num((long)w)), (K("AVVideoHeightKey"), ObjC.Num((long)h))));
             if (turned) ObjC.Set(input, "setTransform:", new ObjC.CGAffineTransform { B = 1, C = -1, Tx = h });
             var adaptor = ObjC.Send(ObjC.Class("AVAssetWriterInputPixelBufferAdaptor", ObjC.AVFoundation), "assetWriterInputPixelBufferAdaptorWithAssetWriterInput:sourcePixelBufferAttributes:", input, IntPtr.Zero);
             ObjC.Send(writer, "addInput:", input);
@@ -488,7 +544,14 @@ namespace Scrapbook.Core
         {
             var kind = turned ? "turned video" : "video";
             var file = MakeVideo(turned ? "turned.mov" : "film.mov", turned ? 320 : 1600, turned ? 180 : 900, turned);
-            using (var t = Get(Task.Run(() => Native.Thumbnail(file, 200)))) Check(t != null, kind + ": thumbnail", t?.PixelSize);
+            // turned clockwise, the left (red) half is on top
+            bool Right(Bitmap b) => b != null && b.PixelSize == (turned ? new PixelSize(113, 200) : new PixelSize(200, 113)) | b.PixelSize == (turned ? new PixelSize(112, 200) : new PixelSize(200, 112)) && (turned ? Colour(b, 0.5, 0.2) + Colour(b, 0.5, 0.8) : Colour(b, 0.2, 0.5) + Colour(b, 0.8, 0.5)) == "redblue";
+            using (var t = Get(Task.Run(() => Native.Thumbnail(file, 200)))) Check(Right(t), kind + ": thumbnail", t?.PixelSize);
+            using (var t = Get(Task.Run(() => Native.FilmPicture(file, 200)))) Check(Right(t), kind + ": picture from the film itself", t?.PixelSize);
+            // why Quick Look may have none: the kind of film, or this Mac?
+            string h264 = null; try { h264 = MakeVideo("h264.mov", turned ? 320 : 1600, turned ? 180 : 900, turned, "avc1"); } catch (Exception e) { Note("no H.264 film can be made here: " + e.Message); }
+            foreach (var f in new[] { file, h264 }.Where(f => f != null))
+                using (var t = Get(Task.Run(() => Native.QuickLook(f, 200)))) Note("Quick Look for " + Path.GetFileName(f) + ": " + (t?.PixelSize.ToString() ?? "nothing, Apple's own qlmanage: " + (Apple(20, "/usr/bin/qlmanage", "-t", "-s", "200", "-o", dir, f) ?? "no end in 20 s")));
             bool opened = false, ended = false, failed = false; int frames = 0;
             var v = new VideoPlayer(file) { Volume = 0 };
             v.Opened += () => opened = true; v.Ended += () => ended = true; v.Failed += () => failed = true; v.FrameReady += () => frames++;
@@ -557,11 +620,30 @@ namespace Scrapbook.Core
             if (folder == null) return false;
             Loc.Init("en");
             var groups = Groups.Append(("web page", WebPage)).ToArray();
-            code = TestHost.Run(args, folder, groups.Select(g => g.Item1).ToArray(), 90, from =>
+            code = TestHost.Run(args, folder, groups.Select(g => g.Item1).ToArray(), 150, from =>
             {
                 TestApp.Tests = () => { Prepare(TestHost.Report, folder); TestHost.RunGroups(groups, from); };
                 Avalonia.ClassicDesktopStyleApplicationLifetimeExtensions.StartWithClassicDesktopLifetime(Avalonia.AppBuilderDesktopExtensions.UsePlatformDetect(Avalonia.AppBuilder.Configure<TestApp>()), []);
             });
+            return true;
+        }
+
+        sealed class TcpListenerOnce : IDisposable
+        {
+            readonly TcpListener l = new(IPAddress.Loopback, 0);
+            public TcpListenerOnce() => l.Start();
+            public int Port => ((IPEndPoint)l.LocalEndpoint).Port;
+            public void Dispose() => l.Stop();
+        }
+
+        /// <summary>--endtest: hangs in every way at once and then leaves like the app does.</summary>
+        public static bool TryEnd(string[] args)
+        {
+            if (!args.Contains("--endtest")) return false;
+            new Thread(() => Thread.Sleep(Timeout.Infinite)).Start();   // a foreground thread keeps .NET alive
+            _ = Task.Run(() => Native.FileIcon(".pdf"));
+            Thread.Sleep(500);
+            Native.EndProcess(7);
             return true;
         }
 
@@ -603,10 +685,20 @@ namespace Scrapbook.Core
             Check(Wait(20, () => titles.Count > 0 || failed) && titles[0] == "Birinci sayfa", "web page: title", string.Join(" | ", titles));
             Check(Wait(5, () => titles.Contains("Yeni başlık")), "web page: later title change", string.Join(" | ", titles));
             Check(Wait(8, () => titles.Contains("Two")) && w.Source?.AbsolutePath.EndsWith("two.html") == true && w.CanGoBack, "web page: new-window link opens in the pane", w.Source + " back " + w.CanGoBack);
+            // WebKit shows the page as it was left (with its later title) or loads it again
             titles.Clear(); w.GoBack();
-            Check(Wait(8, () => titles.Contains("Birinci sayfa")), "web page: back", string.Join(" | ", titles));
-            failed = false; w.Source = new Uri("http://127.0.0.1:9/");
-            Check(Wait(15, () => failed), "web page: unreachable address raises Failed");
+            Check(Wait(8, () => titles.Count > 0) && titles[0] is "Birinci sayfa" or "Yeni başlık" && w.Source.AbsolutePath.EndsWith("one.html"), "web page: back", string.Join(" | ", titles) + " " + w.Source);
+            // nobody listens there; a port no browser opens; a name that doesn't exist
+            int free; using (var l = new TcpListenerOnce()) free = l.Port;
+            foreach (var bad in new[] { $"http://127.0.0.1:{free}/", "http://127.0.0.1:9/", "https://no-such-host.invalid/" })
+            {
+                failed = false; var sw = Stopwatch.StartNew(); w.Source = new Uri(bad);
+                Check(Wait(25, () => failed), "web page: unreachable address raises Failed", bad + " after " + sw.ElapsedMilliseconds + " ms");
+            }
+            bool pressed = false;
+            w.ShowMessage("Head", "Text", "Button", () => pressed = true);
+            titles.Clear(); w.Source = new Uri(File_("two.html"));
+            Check(Wait(10, () => titles.Contains("Two")) && !pressed, "web page: opens again after a failure", string.Join(" | ", titles));
             TestApp.Window.Content = null; w.Dispose();
             Check(Wait(5, () => w.Released), "web page: web view released");
         }

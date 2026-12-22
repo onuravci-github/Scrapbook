@@ -59,7 +59,7 @@ public sealed partial class BoardView
         var toggles = new List<ToggleButton>();
         foreach (var (id, name) in Reminders.Repeats)
         {
-            var t = new ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Height = 28, Content = new TextBlock { Text = id == "weekdays" ? Loc.T("remind.weekdaysShort") : name, Margin = new Thickness(10, 0, 10, 0), FontSize = 12 }, IsChecked = repeat == id, Margin = new Thickness(0, 0, 4, 4), Focusable = false };
+            var t = new ToggleButton { Style = U.S("IconToggle"), Width = double.NaN, Height = 28, Content = new TextBlock { Text = id == "weekdays" ? Loc.T("remind.weekdaysShort") : name, Margin = new Thickness(10, 0, 10, 0), FontSize = U.Sz(12, 13) }, IsChecked = repeat == id, Margin = new Thickness(0, 0, 4, 4), Focusable = false };
             var rid = id;
             t.Click += (s, e) => { repeat = rid; foreach (var o in toggles) o.IsChecked = o == t; };
             toggles.Add(t);

@@ -61,7 +61,7 @@ public sealed partial class BoardView
             ToggleButton Seg(string icon, string tip, bool filled)
             {
                 var b = U.IconToggle(icon, tip, ShapeFilled == filled, _ => { ShapeFilled = filled; Build(); }, 15);
-                b.Width = 30; b.Height = 26; b.Margin = new Thickness(2, 0, 0, 0);
+                b.Width = U.Sz(30, 34); b.Height = U.Sz(26, 28); b.Margin = new Thickness(2, 0, 0, 0);
                 seg.Children.Add(b);
                 return b;
             }
@@ -222,7 +222,7 @@ public sealed partial class BoardView
         void Build()
         {
             var first = shapes[0].It;
-            var sp = new StackPanel { Width = 226 };
+            var sp = new StackPanel { Width = U.Sz(226, 282) };
             TextBlock Cap(string t, double top) { var c = U.T(t, 11.5, "Sub", FontWeights.SemiBold); c.Margin = new Thickness(2, top, 0, 5); sp.Children.Add(c); return c; }
             // outline / filled
             if (shapes.All(v => Shapes.CanFill(v.It.Style)))
@@ -252,7 +252,7 @@ public sealed partial class BoardView
                 var w = wd;
                 var bar = new Border { Width = 26, Height = Math.Min(10, w), CornerRadius = new CornerRadius(Math.Min(10, w) / 2) };
                 bar.SetResourceReference(Border.BackgroundProperty, Math.Abs(cur - w) < 0.1 ? "C.Accent" : "C.Sub");
-                var b = new Button { Style = U.S("IconBtn"), Width = 48, Height = 30, Focusable = false, Content = bar, ToolTip = w.ToString() };
+                var b = new Button { Style = U.S("IconBtn"), Width = U.Sz(48, 56), Height = 30, Focusable = false, Content = bar, ToolTip = w.ToString() };
                 b.Click += (s, e) => { ShapeStroke = w; Apply(it => it.Stroke = Math.Abs(w - Shapes.DefaultStroke) < 0.01 ? null : w, true); Build(); };
                 wrow.Children.Add(b);
             }
@@ -265,7 +265,7 @@ public sealed partial class BoardView
             {
                 var h = hex;
                 bool on = U.Col(h) == curHex;
-                var d = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(2.5), Background = Pal.Br(h), Cursor = Cursors.Hand, BorderThickness = new Thickness(on ? 2.5 : 1) };
+                var d = new Border { Width = U.Sz(20, 28), Height = U.Sz(20, 28), CornerRadius = new CornerRadius(U.Sz(10, 14)), Margin = new Thickness(U.Sz(2.5, 1.5)), Background = Pal.Br(h), Cursor = Cursors.Hand, BorderThickness = new Thickness(on ? 2.5 : 1) };
                 d.SetResourceReference(Border.BorderBrushProperty, on ? "C.Accent" : "C.PopLine");
                 d.MouseLeftButtonDown += (s, e) => { e.Handled = true; ShapeColor = h; Apply(it => it.Color = h, true); Build(); };
                 grid.Children.Add(d);

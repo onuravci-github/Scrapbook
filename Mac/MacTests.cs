@@ -36,7 +36,7 @@ static partial class MacTests
         var groups = self != null ? SelfTests(dir) : [("pictures of every screen", () => Shots(dir, V("lang") ?? "en"))];
         code = TestHost.Run(args, dir, groups.Select(g => g.name).ToArray(), self != null ? 90 : 300, from =>
         {
-            AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            MacApp.WithFont(AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })).SetupWithoutStarting();
             Loc.Init("tr"); Theme.Apply(Theme.All[0]);
             TestHost.RunGroups(groups, from);
         });
@@ -53,6 +53,14 @@ static partial class MacTests
 
     // =============================================================== pictures
     static string S(string tr, string en) => Loc.Lang == "tr" ? tr : en;
+
+    /// <summary>Notes every text and control outside the cards that is smaller than a Mac's interface should have (_Brand\MAC-UI.md).</summary>
+    static void Measure(Avalonia.Controls.Window w, string picture, SortedSet<string> small)
+    {
+        foreach (var c in w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0 && c.FindAncestorOfType<CardView>() == null && c.TemplatedParent is not Avalonia.Controls.Primitives.ScrollBar and not Avalonia.Controls.Primitives.Track))
+            if (c is Avalonia.Controls.TextBlock { Text.Length: > 0 } t && t.FontSize < (t.Text.Length <= 3 ? 11 : 12)) small.Add($"text {t.FontSize} \"{t.Text}\" ({picture})");
+            else if (c is Avalonia.Controls.Button or CheckBox or Avalonia.Controls.Primitives.ToggleButton && Math.Min(c.Bounds.Width, c.Bounds.Height) < 27.9) small.Add($"{c.GetType().Name} {c.Bounds.Width:0} × {c.Bounds.Height:0} {ToolTip.GetTip(c) ?? c.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().FirstOrDefault()?.Text} ({picture})");
+    }
 
     /// <summary>A sample page with every kind of card.</summary>
     static Page Sample(Notebook nb, string dir)
@@ -105,9 +113,10 @@ static partial class MacTests
         nb.LastPage = page.Id;
         var w = new MainWindow(cfg); w.Show(); w.Open(nb);
         int n = 0;
+        var small = new SortedSet<string>();
         void Shot(string name, Avalonia.Controls.Window of = null)
         {
-            Pump(0.35);
+            Pump(0.35); Measure(of ?? w, name, small);
             using var b = (of ?? w).CaptureRenderedFrame();
             Ok(b != null, "picture " + name);
             b?.Save(Path.Combine(dir, $"{++n:00}-{name}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
@@ -153,6 +162,17 @@ static partial class MacTests
         Ok(page.Items[^1].Text?.Contains('#') == true && page.Items[^1].Tags.Count == 1, "the note is kept, its #tag too: " + page.Items[^1].Text);
         Press(Key.Delete); Ok(nb.Trash.Count == 1, "Delete moves the card to the trash"); Shot("toast");
         Press(Key.Z, cmd); Ok(nb.Trash.Count == 0, "undo brings it back"); Press(Key.Z, cmd); Press(Key.Z, cmd);
+
+        // ---- the menus at the top of the screen send the same keys
+        var menus = Avalonia.Controls.NativeMenu.GetMenu(w).Items.OfType<Avalonia.Controls.NativeMenuItem>().ToList();
+        var items = menus.SelectMany(m => m.Menu.Items.OfType<Avalonia.Controls.NativeMenuItem>()).ToList();
+        Ok(menus.Count == 5 && items.All(i => !i.Header.Contains('.')) && items.Where(i => i.Gesture != null).GroupBy(i => i.Gesture.ToString()).All(g => g.Count() == 1), "menus: " + string.Join(" | ", menus.Select(m => m.Header + " " + m.Menu.Items.Count)));
+        void Menu(Key k, RawInputModifiers more = 0) { w.PressFromMenu(k, (KeyModifiers)(int)(cmd | more)); Pump(0.2); }
+        Click(Mid(Card(Kind.List))); int cards = page.Items.Count;
+        Menu(Key.D); Ok(page.Items.Count == cards + 1, "menu: ⌘D duplicates once"); Press(Key.D, cmd); Ok(page.Items.Count >= cards + 1, "the same key right after the menu"); while (page.Items.Count > cards) Press(Key.Z, cmd);
+        Menu(Key.F); Type("abc"); Menu(Key.A); Type("x"); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Any(t => t.IsFocused && t.Text == "x"), "menu: ⌘F, and ⌘A in the search field"); Press(Key.Escape); Esc();
+        Press(Key.OemComma, cmd); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "⌘comma opens the settings"); Shot("settings-key"); Press(Key.Escape); Ok(!w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "Esc closes them");
+        Press(Key.M, cmd); Ok(w.WindowState == Avalonia.Controls.WindowState.Minimized, "⌘M minimizes"); w.ShowFromTray(); Pump(0.3);
 
         // ---- drawing
         Press(Key.P); Shot("pen"); int before = page.Items.Count;
@@ -203,6 +223,16 @@ static partial class MacTests
         }
         b.ExportPng(Path.Combine(dir, "export2x.png"), 2); Ok(U.ImageSize(Path.Combine(dir, "export2x.png")).Width == size.Width * 2, "…and at double size");
 
+        // a 13" MacBook without menu bar, title bar and Dock, and the smallest window
+        foreach (var (name, tw, th) in new[] { ("macbook", 1440.0, 762.0), ("smallest", w.MinWidth, w.MinHeight) })
+        {
+            (w.Width, w.Height) = (tw, th); Pump(0.3); Press(Key.P); Shot("window-" + name);
+            var cut = b.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Concat<Control>(b.GetVisualDescendants().OfType<Avalonia.Controls.Button>()).Where(c => c.IsEffectivelyVisible && c.FindAncestorOfType<CardView>() == null)
+                .Where(c => c.TranslatePoint(default, b) is { } p && (p.X < 0 || p.Y < 0 || p.X + c.Bounds.Width > b.Bounds.Width || p.Y + c.Bounds.Height > b.Bounds.Height)).Select(c => ToolTip.GetTip(c)).ToList();
+            Ok(cut.Count == 0, $"every tool can be reached in a window of {tw} × {th} {string.Join(", ", cut)}"); Press(Key.P); Pump(0.1);
+        }
+        (w.Width, w.Height) = (1500, 940); Pump(0.3);
+
         // the link panel (a real web page is part of --platformtest)
         w.Preview(page.Items.First(i => i.Kind == Kind.Link)); Shot("preview"); w.ClosePreviewPublic(); Ok(!w.PreviewAlive, "closing the preview frees the web view");
 
@@ -227,11 +257,28 @@ static partial class MacTests
         Dialog("security", w.OpenSecurity);
         Dialog("lock", () => new LockWindow().ShowDialog());
         TestMode.Active = false;
-        Dialog("question", () => w.Confirm(Loc.T("confirm.emptyTrashTitle"), Loc.F("confirm.emptyTrashBody", 3)));
+        Dialog("question", () => w.Confirm(Loc.T("confirm.deletePageTitle").Replace("{0}", page.Title), Loc.F("confirm.deletePageBody", 3), "mac.do.delete"));
+        Dialog("question-final", () => w.Confirm(Loc.T("confirm.emptyTrashTitle"), Loc.F("confirm.emptyTrashBody", 3), "mac.do.emptyTrash", final: true));
+        // Return: yes to what can be undone, nothing where it can't
+        bool? Return(bool final)
+        {
+            bool? answer = null; bool open = false;
+            var press = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; int turn = 0;
+            press.Tick += (_, _) =>
+            {
+                if (System.Windows.Window.Shown.LastOrDefault(x => x != w) is not { } d) { press.Stop(); return; }
+                if (turn++ == 0) { open = true; d.KeyPress(Key.Enter, 0, PhysicalKey.Enter, null); } else { press.Stop(); d.Close(); }
+            };
+            press.Start(); answer = w.Confirm("?", "?", "mac.do.delete", final); press.Stop(); return open ? answer : null;
+        }
+        Ok(Return(false) == true && Return(true) == false, "Return answers a question, but never deletes for good");
         Dialog("password", () => Dlg.NewPassword(w, Loc.T("sec.onTitle"), Loc.T("sec.onText"), false));
         TestMode.Active = true;
         Dialog("alarm", () => AlarmToast.Show(Loc.T("day.today") + " 14:30", S("Biletleri al", "Buy tickets"), S("Kişisel › Sonbahar gezisi", "Personal › Autumn trip"), true, false));
         Dialog("update", () => UpdateToast.Show("Scrapbook", "0.0.7", "- **First Mac version**\n- Faster start"));
+        Ok(small.Count == 0, "sizes: no text under 12 (short numbers and weekdays 11), nothing to press under 28 × 28" + string.Concat(small.Select(x => "\n     | " + x)));
+        var faint = Theme.All.SelectMany(t => new[] { ("Sub", "Top"), ("Sub", "Pop"), ("Sub", "Field"), ("Sub", "Hover"), ("CoverSub", "Cover"), ("CoverSub", "Cover2"), ("CoverSub", "SideSel"), ("CoverInk", "Cover2"), ("CoverInk", "SideSel"), ("Ink", "Pop") }.Where(p => MacLook.Contrast(t.C[p.Item1], t.C[p.Item2]) < 4.45).Select(p => $"{t.Id} {p.Item1} on {p.Item2} {MacLook.Contrast(t.C[p.Item1], t.C[p.Item2]):0.0}")).ToList();
+        Ok(faint.Count == 0, "contrast of the texts in every theme " + string.Join(", ", faint));
         w.SaveNow(true);
         Ok(File.Exists(Store.DataFile) && Store.Load().AllItems().Count() == w.Book.AllItems().Count(), "saved and read again");
     }

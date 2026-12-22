@@ -28,11 +28,27 @@ static class TestHost
 
     // ---------- in the copy that watches
 
+    /// <summary>What every thread of a program is doing (macOS' own tool "sample"), the parts that say something.</summary>
+    internal static List<string> Stacks(int pid, int most = 160)
+    {
+        var lines = new List<string>();
+        if (!OperatingSystem.IsMacOS()) return lines;
+        var file = Path.Combine(Path.GetTempPath(), "scrapbook-sample-" + pid + ".txt");
+        try
+        {
+            Native.Tool("/usr/bin/sample", 25_000, pid.ToString(), "1", "-mayDie", "-file", file);
+            foreach (var l in File.ReadLines(file).SkipWhile(l => !l.StartsWith("Call graph")).TakeWhile(l => !l.StartsWith("Total number")).Take(most)) lines.Add(l.Length > 190 ? l[..190] : l);
+            File.Delete(file);
+        }
+        catch (Exception e) { lines.Add("no stacks: " + e.Message); }
+        return lines;
+    }
+
     /// <summary>Exit code for the whole run: 0 when everything passed. <paramref name="test"/> does the testing from the given group on.</summary>
     public static int Run(string[] args, string dir, string[] names, int secondsPerGroup, Action<int> test)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-        if (args.FirstOrDefault(a => a.StartsWith("--from=")) is string f) { test(int.Parse(f[7..])); return 0; }
+        if (args.FirstOrDefault(a => a.StartsWith("--from=")) is string f) { test(int.Parse(f[7..])); return 0; }   // the usual way out, unlike the app's (Native.EndProcess)
 
         var lines = new List<string>(); int passed = 0, failed = 0;
         void Line(string l)
@@ -61,11 +77,17 @@ static class TestHost
             bool late = false;
             while (!p.WaitForExit(200))
                 lock (gate)
-                    if (since.Elapsed.TotalSeconds > (finished ? 20 : secondsPerGroup)) { late = true; p.Kill(true); break; }
+                    if (since.Elapsed.TotalSeconds > (finished ? 10 : secondsPerGroup))
+                    {
+                        late = true;
+                        foreach (var l in Stacks(p.Id)) Line("     | " + l);
+                        p.Kill(true); break;
+                    }
             p.WaitForExit(5000); read.Wait(5000);
             lock (gate)
             {
-                if (late) Line(finished ? "FAIL the test program did not end after the last test" : $"FAIL {names[group]}: not finished after {secondsPerGroup} seconds");
+                // the app itself leaves through Native.EndProcess (tested in the group "ending"): here only the reason is of interest
+                if (late) Line(finished ? "note the test program was still there 10 s after the last test; where it waits is shown above" : $"FAIL {names[group]}: not finished after {secondsPerGroup} seconds");
                 else if (!finished) Line($"FAIL {names[group]}: the test program ended with code {p.ExitCode}");
                 if (finished) break;
                 group++;

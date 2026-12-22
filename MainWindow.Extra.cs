@@ -110,8 +110,11 @@ public sealed partial class MainWindow
         toastTimer.Stop(); toastTimer.Start();
     }
 
-    /// <summary>Themed confirmation dialog.</summary>
-    public bool Confirm(string title, string body)
+    /// <summary>
+    /// Themed confirmation dialog. Only used on a Mac: the text (key) of the button that does it, and final = it can't be undone,
+    /// so the button is red and Return doesn't press it.
+    /// </summary>
+    public bool Confirm(string title, string body, string action = null, bool final = false)
     {
         if (TestMode.Active) return true;
         var w = new Window
@@ -121,18 +124,24 @@ public sealed partial class MainWindow
         };
         bool ok = false;
         var sp = new StackPanel { Width = 380 };
-        var t = U.T(title, 16, "Ink", FontWeights.SemiBold); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None;
+        var t = U.T(title, U.Sz(16, 17), "Ink", FontWeights.SemiBold); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None;
         sp.Children.Add(t);
         var b = U.T(body, 13, "Sub"); b.TextWrapping = TextWrapping.Wrap; b.TextTrimming = TextTrimming.None; b.Margin = new Thickness(0, 8, 0, 18);
         sp.Children.Add(b);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var no = U.TextBtn(Loc.T("common.cancel"), null, () => w.Close());
+#if MAC
+        var yes = U.TextBtn(Loc.T(action ?? "common.yes"), null, () => { ok = true; w.Close(); }, true);
+        no.MinWidth = yes.MinWidth = 84;
+        if (final) { yes.Background = Pal.Br("#C9403A"); yes.Foreground = Brushes.White; }
+#else
         var yes = U.TextBtn(Loc.T("common.yes"), null, () => { ok = true; w.Close(); }, true);
+#endif
         yes.Margin = new Thickness(8, 0, 0, 0);
         row.Children.Add(no); row.Children.Add(yes);
         sp.Children.Add(row);
         w.Content = U.PopBox(sp, 20);
-        w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); if (e.Key == Key.Enter) { ok = true; w.Close(); } };
+        w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); if (e.Key == Key.Enter && !final) { ok = true; w.Close(); } };
         w.ShowDialog();
         return ok;
     }
@@ -157,7 +166,11 @@ public sealed partial class MainWindow
         var it = lbList[lbIndex];
         lbScale.ScaleX = lbScale.ScaleY = 1; lbMove.X = lbMove.Y = 0;
         lbCap.Text = it.Text ?? "";
+#if MAC
+        lbImg.Source = U.LoadImage(Store.PathOf(it), 900, quick: true);
+#else
         lbImg.Source = U.LoadImage(Store.PathOf(it), 900);
+#endif
         var path = Store.PathOf(it);
         Task.Run(() => U.LoadImage(path, 4096)).ContinueWith(t => { if (lbList != null && lbList[lbIndex] == it && t.Result != null) lbImg.Source = t.Result; }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -218,7 +231,7 @@ public sealed partial class MainWindow
 #if MAC
         var w = new WebPane();
         w.TitleChanged += t => pvTitle.Text = t;
-        w.Failed += () => { if (web == w) Toast(Loc.T("mac.preview.failed"), Loc.T("preview.openInBrowser"), () => BoardView.OpenUrl(lastPreview?.Url)); };
+        w.Failed += () => { if (web == w) w.ShowMessage(Loc.T("mac.preview.failed"), Loc.T("mac.preview.failedSub"), Loc.T("preview.openInBrowser"), () => BoardView.OpenUrl(lastPreview?.Url)); };
 #else
         var w = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.White };
         var udf = Path.Combine(AppPaths.Cache, "WebView2");
@@ -452,12 +465,12 @@ public sealed partial class MainWindow
             {
                 var date = new DateTime(calMonth.Year, calMonth.Month, day);
                 var page = diary.Pages.FirstOrDefault(p => p.Day?.Date == date);
-                var cell = new Grid { Height = 38, Margin = new Thickness(1) };
+                var cell = new Grid { Height = U.Sz(38, 42), Margin = new Thickness(1) };
                 var bg = new Border { CornerRadius = new CornerRadius(8) };
                 if (date == DateTime.Today) { bg.BorderThickness = new Thickness(2); bg.SetResourceReference(Border.BorderBrushProperty, "C.Accent"); }
                 if (page != null && page == Cur) bg.SetResourceReference(Border.BackgroundProperty, "C.Tint");
                 cell.Children.Add(bg);
-                var n = U.T(day.ToString(), 12.5, page != null ? "Ink" : "Sub", page != null ? FontWeights.Bold : FontWeights.Normal);
+                var n = U.T(day.ToString(), U.Sz(12.5, 13), page != null ? "Ink" : "Sub", page != null ? FontWeights.Bold : FontWeights.Normal);
                 n.HorizontalAlignment = HorizontalAlignment.Center; n.VerticalAlignment = VerticalAlignment.Top; n.Margin = new Thickness(0, 3, 0, 0);
                 cell.Children.Add(n);
                 if (page?.Mood != null) { var f = Moods.Face(page.Mood, 13); f.VerticalAlignment = VerticalAlignment.Bottom; f.Margin = new Thickness(0, 0, 0, 3); cell.Children.Add(f); }
@@ -503,8 +516,8 @@ public sealed partial class MainWindow
         var sc = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Max(300, SystemParameters.WorkArea.Height - 60), Focusable = false };
         void Fill()
         {
-            var sp = new StackPanel { Width = 400 };
-            var h = U.T(Loc.T("settings.title"), 14, "Ink", FontWeights.SemiBold); h.Margin = new Thickness(2, 0, 0, 2);
+            var sp = new StackPanel { Width = U.Sz(400, 440) };
+            var h = U.T(Loc.T("settings.title"), U.Sz(14, 17), "Ink", FontWeights.SemiBold); h.Margin = new Thickness(2, 0, 0, 2);
             sp.Children.Add(h);
             var hs = U.T(Loc.T("settings.lookHint"), 11.5, "Sub"); hs.Margin = new Thickness(2, 0, 0, 4);
             sp.Children.Add(hs);
@@ -522,7 +535,7 @@ public sealed partial class MainWindow
                     Cfg.Language = lc; Cfg.Save();
                     Fill();
                     // if the chosen language differs from the running one, offer a restart
-                    if (lc != Loc.Lang && Confirm(Loc.T("settings.restartTitle"), Loc.T("settings.restartBody"))) { pop.IsOpen = false; RestartApp(); }
+                    if (lc != Loc.Lang && Confirm(Loc.T("settings.restartTitle"), Loc.T("settings.restartBody"), "mac.do.restart")) { pop.IsOpen = false; RestartApp(); }
                 };
                 lseg.Children.Add(lt);
             }
@@ -572,7 +585,9 @@ public sealed partial class MainWindow
             Row("help", Loc.T("help.title"), ShowHelp);
             if (UpdatesAvailable) Row("refresh", Loc.T("update.checkNow"), () => CheckForUpdates(manual: true));
             Row("external", Loc.T("sec.privacy"), () => BoardView.OpenUrl(PrivacyUrl));
+#if !MAC   // on a Mac the app menu and the menu bar icon have it
             Row("power", Loc.T("settings.quit"), Quit);
+#endif
             sp.Children.Add(CreapsBlock(() => pop.IsOpen = false));
             var info = U.T(Loc.F("settings.stats", Book.AllPages.Count(), Book.AllItems().Count(), Txt.Size(DirSize(Store.MediaDir))) + "  ·  " + AppPaths.Name + " " + AppVersion, 11.5, "Sub");
             info.Margin = new Thickness(4, 10, 0, 0);
@@ -582,6 +597,9 @@ public sealed partial class MainWindow
         Fill();
         pop = U.Pop(at, sc);
         pop.Placement = PlacementMode.Top;
+#if MAC   // from the menu while the sidebar is hidden
+        if (at == Board) pop.Placement = PlacementMode.Center;
+#endif
         pop.IsOpen = true;
     }
 
@@ -646,7 +664,7 @@ public sealed partial class MainWindow
         frame.Clip = null;
         frame.SetResourceReference(Border.BorderBrushProperty, Theme.Current == t ? "C.Accent" : "C.PopLine");
         g.Clip = new RectangleGeometry(new Rect(0, 0, 170, 84), 9, 9);
-        var name = U.T(t.Name, 12.5, "Ink", FontWeights.SemiBold); name.Margin = new Thickness(2, 5, 0, 0);
+        var name = U.T(t.Name, U.Sz(12.5, 13), "Ink", FontWeights.SemiBold); name.Margin = new Thickness(2, 5, 0, 0);
         var desc = U.T(t.Desc, 10.5, "Sub"); desc.Margin = new Thickness(2, 0, 0, 0);
         var cell = new StackPanel { Margin = new Thickness(0, 0, 8, 10), Cursor = Cursors.Hand, Children = { frame, name, desc }, Background = Brushes.Transparent };
         cell.MouseLeftButtonDown += (s, e) => pick();
@@ -711,7 +729,7 @@ public sealed partial class MainWindow
         {
             if (i % 2 == 0) g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var sp = new StackPanel { Margin = new Thickness(0, 0, 16, 9) };
-            sp.Children.Add(U.T(Keys(rows[i].k), 12.5, "Ink", FontWeights.SemiBold));
+            sp.Children.Add(U.T(Keys(rows[i].k), U.Sz(12.5, 13), "Ink", FontWeights.SemiBold));
             sp.Children.Add(U.T(rows[i].v, 12, "Sub"));
             Grid.SetRow(sp, i / 2); Grid.SetColumn(sp, i % 2);
             g.Children.Add(sp);
@@ -730,5 +748,10 @@ public sealed partial class MainWindow
     public void SetSideView(string v) { search.Text = ""; view = string.IsNullOrEmpty(v) ? null : v; RebuildSide(); }
     public void CloseLightboxPublic() => CloseLightbox();
     public void ShowHelpPublic() => ShowHelp();
+#if MAC
+    public void OpenSettingsPublic() => SettingsPopup(Cfg.SideHidden ? Board : settingsBtn);
+    Button settingsBtn;
+#else
     public void OpenSettingsPublic() => SettingsPopup(Board);
+#endif
 }

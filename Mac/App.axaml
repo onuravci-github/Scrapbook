@@ -1,9 +1,10 @@
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:w="clr-namespace:System.Windows.Controls"
+             xmlns:u="clr-namespace:Scrapbook.UI"
              x:Class="Scrapbook.MacApp" RequestedThemeVariant="Dark" Name="Scrapbook">
-  <!-- the same looks as the Windows version (App.xaml), under the same keys; the C.* colors come from the notebook theme (UI\Theme.cs) -->
+  <!-- the looks of the Windows version (App.xaml) under the same keys, in the sizes of a Mac (_Brand\MAC-UI.md); the C.* colors come from the notebook theme (UI\Theme.cs) -->
   <Application.Resources>
     <ControlTheme x:Key="IconBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.Sub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.Sub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -15,7 +16,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="IconToggle" TargetType="ToggleButton">
-      <Setter Property="Foreground" Value="{DynamicResource C.Sub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.Sub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -28,7 +29,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="CoverBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.CoverSub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.CoverSub}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -39,27 +40,29 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="FlatBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Background" Value="{DynamicResource C.Hover}"/><Setter Property="Padding" Value="12,7"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Background" Value="{DynamicResource C.Hover}"/><Setter Property="Padding" Value="14,6"/><Setter Property="MinHeight" Value="32"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
       </ControlTemplate></Setter>
       <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Background" Value="{DynamicResource C.Press}"/></Style>
+      <Style Selector="^:pressed /template/ Border#b"><Setter Property="Opacity" Value="0.75"/></Style>
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="PrimaryBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.OnAccent}"/><Setter Property="Background" Value="{DynamicResource C.Accent}"/><Setter Property="Padding" Value="12,7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.OnAccent}"/><Setter Property="Background" Value="{DynamicResource C.Accent}"/><Setter Property="Padding" Value="14,6"/><Setter Property="MinHeight" Value="32"/><Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
       </ControlTemplate></Setter>
       <Style Selector="^:pointerover /template/ Border#b"><Setter Property="Opacity" Value="0.88"/></Style>
+      <Style Selector="^:pressed /template/ Border#b"><Setter Property="Opacity" Value="0.72"/></Style>
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="RowBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.CoverInk}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="8,5"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.CoverInk}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="8,5"/><Setter Property="FontSize" Value="14"/><Setter Property="MinHeight" Value="30"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
@@ -69,7 +72,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="MenuRow" TargetType="Button">
-      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,7"/><Setter Property="MinHeight" Value="30"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
@@ -79,7 +82,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="CardBtn" TargetType="Button">
-      <Setter Property="Background" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -89,7 +92,7 @@
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="CardBtnDark" TargetType="Button">
-      <Setter Property="Background" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/>
       <Setter Property="Template"><ControlTemplate>
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -186,7 +189,7 @@
     </MenuFlyout>
     <!-- round list checkbox -->
     <ControlTheme x:Key="Tick" TargetType="CheckBox">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/><Setter Property="MinHeight" Value="0"/><Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Focusable" Value="False"/><Setter Property="MinHeight" Value="0"/><Setter Property="MinWidth" Value="0"/>
       <Setter Property="Template"><ControlTemplate>
         <Grid Width="20" Height="20" Background="Transparent">
           <Ellipse x:Name="o" Width="17" Height="17" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" Opacity="0.65"/>
@@ -200,11 +203,11 @@
       <Style Selector="^:checked /template/ Path#c"><Setter Property="IsVisible" Value="True"/></Style>
     </ControlTheme>
     <ControlTheme x:Key="Switch" TargetType="CheckBox">
-      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/><Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Foreground" Value="{DynamicResource C.Ink}"/><Setter Property="Focusable" Value="False"/><Setter Property="MinHeight" Value="28"/>
       <Setter Property="Template"><ControlTemplate>
         <DockPanel Background="Transparent">
-          <Border x:Name="t" DockPanel.Dock="Right" Width="36" Height="20" CornerRadius="10" Background="{DynamicResource C.Line}" Margin="10,0,0,0">
-            <Ellipse x:Name="k" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="3,0"/>
+          <Border x:Name="t" DockPanel.Dock="Right" Width="40" Height="22" CornerRadius="11" Background="{DynamicResource C.SwitchOff}" Margin="12,0,0,0">
+            <Ellipse x:Name="k" Width="18" Height="18" Fill="White" HorizontalAlignment="Left" Margin="2,0"/>
           </Border>
           <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
         </DockPanel>
@@ -282,6 +285,8 @@
 
   <Application.Styles>
     <FluentTheme/>
+    <!-- room for the dots of Ö, Ü and İ -->
+    <Style Selector=":is(TextBlock)"><Setter Property="LineHeight"><MultiBinding Converter="{x:Static u:LineRoom.I}"><Binding Path="$self.FontSize"/><Binding Path="$self.FontFamily"/></MultiBinding></Setter></Style>
     <Style Selector="ProgressBar"><Setter Property="MinHeight" Value="6"/><Setter Property="Height" Value="6"/><Setter Property="CornerRadius" Value="3"/><Setter Property="Background" Value="{DynamicResource C.Line}"/></Style>
   </Application.Styles>
 </Application>

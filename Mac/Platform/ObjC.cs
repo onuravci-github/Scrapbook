@@ -85,6 +85,8 @@ static unsafe class ObjC
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern IntPtr M(IntPtr o, IntPtr s, IntPtr a, IntPtr b, IntPtr c);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern IntPtr M(IntPtr o, IntPtr s, IntPtr url, CGSize size, double scale, nuint types);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern IntPtr M(IntPtr o, IntPtr s, CMTime t, CMTime* shown);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern IntPtr M(IntPtr o, IntPtr s, CMTime t, IntPtr a);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern void MSetSize(IntPtr o, IntPtr s, CGSize a);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern byte MBool(IntPtr o, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern byte MBool(IntPtr o, IntPtr s, IntPtr a);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern byte MBool(IntPtr o, IntPtr s, IntPtr a, IntPtr b, IntPtr c);
@@ -115,6 +117,7 @@ static unsafe class ObjC
     public static IntPtr Send(IntPtr o, string sel, IntPtr url, CGSize size, double scale, nuint types) => M(o, S(sel), url, size, scale, types);
     /// <summary>copyPixelBufferForItemTime:itemTimeForDisplay: (the shown time is not needed).</summary>
     public static IntPtr SendAt(IntPtr o, string sel, CMTime t) => M(o, S(sel), t, null);
+    public static IntPtr Send(IntPtr o, string sel, CMTime t, IntPtr a) => M(o, S(sel), t, a);
     public static bool SendBool(IntPtr o, string sel) => MBool(o, S(sel)) != 0;
     public static bool SendBool(IntPtr o, string sel, IntPtr a) => MBool(o, S(sel), a) != 0;
     public static bool SendBool(IntPtr o, string sel, IntPtr a, IntPtr b, IntPtr c) => MBool(o, S(sel), a, b, c) != 0;
@@ -128,6 +131,7 @@ static unsafe class ObjC
     public static void Set(IntPtr o, string sel, double v) => MD(o, S(sel), v);
     public static void Set(IntPtr o, string sel, float v) => MF(o, S(sel), v);
     public static void Set(IntPtr o, string sel, float v, double w) => MFD(o, S(sel), v, w);
+    public static void Set(IntPtr o, string sel, CGSize v) => MSetSize(o, S(sel), v);
     public static void Set(IntPtr o, string sel, CMTime v) => MTime(o, S(sel), v);
     public static void Set(IntPtr o, string sel, CMTime a, CMTime b, CMTime c) => MTime(o, S(sel), a, b, c);
     public static void Set(IntPtr o, string sel, CGAffineTransform v) => MTransform(o, S(sel), v);

@@ -8,7 +8,8 @@ namespace Scrapbook.Board;
 public sealed partial class BoardView
 {
     Border dock, bar, zoomPill, mapBox;
-    StackPanel dockPanel, barPanel;
+    Panel dockPanel, inkPanel;
+    StackPanel barPanel;
     TextBlock zoomText;
     Minimap minimap;
     public static bool ShowMap = true;
@@ -18,8 +19,19 @@ public sealed partial class BoardView
     void BuildUi()
     {
         // ---- left toolbar
+#if MAC   // a second column when the window is too low for one
+        dockPanel = new WrapPanel { Orientation = Orientation.Vertical };
+        SizeChanged += (s, e) => dockPanel.MaxHeight = Math.Max(120, ActualHeight - 28);
+#else
         dockPanel = new StackPanel();
+#endif
+#if MAC   // colours and widths of the pen in a column of their own: in one column the bar is taller than a MacBook's window
+        inkPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
+        dock = Floating(new StackPanel { Orientation = Orientation.Horizontal, Children = { dockPanel, inkPanel } }, 6);
+#else
+        inkPanel = dockPanel;
         dock = Floating(dockPanel, 6);
+#endif
         dock.HorizontalAlignment = HorizontalAlignment.Left;
         dock.VerticalAlignment = VerticalAlignment.Center;
         ui.Children.Add(dock);
@@ -33,17 +45,17 @@ public sealed partial class BoardView
         ui.Children.Add(bar);
 
         // ---- zoom
-        zoomText = new TextBlock { FontSize = 12, Width = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, ToolTip = Loc.T("board.zoom100") };
+        zoomText = new TextBlock { FontSize = U.Sz(12, 13), Width = U.Sz(44, 48), TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, ToolTip = Loc.T("board.zoom100") };
         zoomText.SetResourceReference(TextBlock.ForegroundProperty, "C.Ink");
         zoomText.MouseLeftButtonDown += (s, e) => { e.Handled = true; ZoomTo(1); };
         var zp = new StackPanel { Orientation = Orientation.Horizontal };
-        zp.Children.Add(U.IconBtn("zoomout", Loc.T("board.zoomOut"), () => ZoomTo(Math.Max(0.08, Z / 1.25)), 16));
+        zp.Children.Add(U.IconBtn("zoomout", Loc.T("board.zoomOut"), () => ZoomTo(Math.Max(0.08, Z / 1.25)), U.Sz(16, 18)));
         zp.Children.Add(zoomText);
-        zp.Children.Add(U.IconBtn("zoomin", Loc.T("board.zoomIn"), () => ZoomTo(Math.Min(5, Z * 1.25)), 16));
+        zp.Children.Add(U.IconBtn("zoomin", Loc.T("board.zoomIn"), () => ZoomTo(Math.Min(5, Z * 1.25)), U.Sz(16, 18)));
         zp.Children.Add(U.Sep());
-        zp.Children.Add(U.IconBtn("fit", Loc.T("board.fitAll"), Fit, 16));
-        zp.Children.Add(U.IconBtn("home", Loc.T("board.home"), () => Home(), 16));
-        mapToggle = U.IconToggle("map", Loc.T("board.minimap"), ShowMap, on => SetMap(on), 16);
+        zp.Children.Add(U.IconBtn("fit", Loc.T("board.fitAll"), Fit, U.Sz(16, 18)));
+        zp.Children.Add(U.IconBtn("home", Loc.T("board.home"), () => Home(), U.Sz(16, 18)));
+        mapToggle = U.IconToggle("map", Loc.T("board.minimap"), ShowMap, on => SetMap(on), U.Sz(16, 18));
         zp.Children.Add(mapToggle);
         zoomPill = Floating(zp, 4);
         zoomPill.HorizontalAlignment = HorizontalAlignment.Right;
@@ -66,7 +78,7 @@ public sealed partial class BoardView
     /// <summary>Text size: smaller / size box (type a number, Enter) / bigger. Follows the caret.</summary>
     FrameworkElement FontSizeStepper(NoteCard nc)
     {
-        var box = new TextBox { Width = 34, Height = 24, FontSize = 12.5, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0) };
+        var box = new TextBox { Width = U.Sz(34, 36), Height = U.Sz(24, 28), FontSize = U.Sz(12.5, 13), TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0) };
         box.Style = U.S("Field");
         box.Padding = new Thickness(0);
         void Show() { var s = nc.SelectionFontSize; if (!box.IsKeyboardFocused) box.Text = double.IsNaN(s) ? "" : Math.Round(s).ToString(); }
@@ -84,7 +96,7 @@ public sealed partial class BoardView
     FrameworkElement CardSizeStepper(CardView v, double def, double min = 8, double max = 72, double step = 2)
     {
         double Cur() => v.It.FontSize > 0 ? v.It.FontSize : def;
-        var box = new TextBox { Width = 38, Height = 24, FontSize = 12.5, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0), Style = U.S("Field"), Padding = new Thickness(0) };
+        var box = new TextBox { Width = U.Sz(38, 40), Height = U.Sz(24, 28), FontSize = U.Sz(12.5, 13), TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = Loc.T("bar.textSize"), Margin = new Thickness(1, 0, 1, 0), Style = U.S("Field"), Padding = new Thickness(0) };
         void Show() => box.Text = Math.Round(Cur()).ToString();
         void Set(double s)
         {
@@ -129,7 +141,7 @@ public sealed partial class BoardView
     void BuildDock()
     {
         if (dockPanel == null) return;
-        dockPanel.Children.Clear();
+        dockPanel.Children.Clear(); inkPanel.Children.Clear();
         dock.Margin = new Thickness(Look.Spiral(Page) ? 34 : 14, 0, 0, 0);
         ToggleButton T(string icon, string tip, Tool t)
         {
@@ -172,17 +184,22 @@ public sealed partial class BoardView
         dockPanel.Children.Add(T("marker", Loc.T("ink.marker"), Tool.Marker));
         dockPanel.Children.Add(T("arrow", Loc.T("ink.arrow"), Tool.Arrow));
         dockPanel.Children.Add(T("eraser", Loc.T("ink.eraser"), Tool.Eraser));
+#if MAC
+        inkPanel.IsVisible = Tool is Tool.Pen or Tool.Marker or Tool.Arrow;
+#endif
         if (Tool is Tool.Pen or Tool.Marker or Tool.Arrow)
         {
+#if !MAC
             dockPanel.Children.Add(HSep());
+#endif
             var def = Page == null ? "#2B2B2B" : Look.Backdrop(Page).DefaultInk;
             foreach (var c in new string[] { null }.Concat(Pal.Inks.Where(x => x != def && !(x == "#F4F1EA" && def == "#F4F1EA"))).Take(8))
             {
                 var col = c ?? def;
-                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Pal.Br(col), BorderThickness = new Thickness(InkColor == c ? 3 : 1.5), Margin = new Thickness(10, 3, 10, 3), Cursor = Cursors.Hand };
+                var dot = new Border { Width = U.Sz(18, 28), Height = U.Sz(18, 28), CornerRadius = new CornerRadius(U.Sz(9, 14)), Background = Pal.Br(col), BorderThickness = new Thickness(InkColor == c ? 3 : 1.5), Margin = new Thickness(U.Sz(10, 5), 3, U.Sz(10, 5), 3), Cursor = Cursors.Hand };
                 dot.SetResourceReference(Border.BorderBrushProperty, InkColor == c ? "C.Accent" : "C.PopLine");
                 dot.MouseLeftButtonDown += (s, e) => { e.Handled = true; InkColor = c; BuildDock(); };
-                dockPanel.Children.Add(dot);
+                inkPanel.Children.Add(dot);
             }
             foreach (var (wd, name) in new[] { (2.0, Loc.T("ink.thin")), (3.5, Loc.T("ink.medium")), (6.0, Loc.T("ink.thick")) })
             {
@@ -190,7 +207,7 @@ public sealed partial class BoardView
                 var b = new Button { Style = U.S("IconBtn"), Width = 38, Height = 30, ToolTip = name, Focusable = false, Content = new Border { Width = 18, Height = w, CornerRadius = new CornerRadius(w / 2) } };
                 ((Border)b.Content).SetResourceReference(Border.BackgroundProperty, Math.Abs(PenWidth - w) < 0.1 ? "C.Accent" : "C.Sub");
                 b.Click += (s, e) => { PenWidth = w; BuildDock(); };
-                dockPanel.Children.Add(b);
+                inkPanel.Children.Add(b);
             }
         }
     }
@@ -211,7 +228,7 @@ public sealed partial class BoardView
         bar.Visibility = Visibility.Visible;
         var one = Sel.Count == 1 ? Sel[0] : null;
         void Add(UIElement e) => barPanel.Children.Add(e);
-        Button B(string icon, string tip, Action a) => U.IconBtn(icon, tip, a, 17);
+        Button B(string icon, string tip, Action a) => U.IconBtn(icon, tip, a, U.Sz(17, 18));
 
         // color
         var shapes = Sel.OfType<ShapeCard>().ToList();
@@ -245,14 +262,14 @@ public sealed partial class BoardView
                 Add(U.Sep());
             }
             if (!nc.Editing) Add(CardSizeStepper(nc, nc.It.Font == "hand" ? 18 : 15));
-            Add(U.IconToggle("pen", Loc.T("bar.handwriting"), nc.It.Font == "hand", on => { nc.It.Font = on ? "hand" : null; nc.Refresh(); Commit(); }, 17));
+            Add(U.IconToggle("pen", Loc.T("bar.handwriting"), nc.It.Font == "hand", on => { nc.It.Font = on ? "hand" : null; nc.Refresh(); Commit(); }, U.Sz(17, 18)));
         }
         if (one is HeadingCard)
         {
             var sb = B("tape", Loc.T("bar.headingStyle"), () => { });
             sb.Click += (s, e) => StylePopup(sb, HeadingCard.Styles);
             Add(sb);
-            Add(U.IconToggle("type", Loc.T("bar.plainFont"), one.It.Font == "ui", on => { one.It.Font = on ? "ui" : null; one.Refresh(); Commit(); }, 17));
+            Add(U.IconToggle("type", Loc.T("bar.plainFont"), one.It.Font == "ui", on => { one.It.Font = on ? "ui" : null; one.Refresh(); Commit(); }, U.Sz(17, 18)));
             Add(CardSizeStepper(one, 34, 12, 220, 4));
         }
         if (one is ImageCard)
@@ -260,14 +277,14 @@ public sealed partial class BoardView
             var sb = B("layout", Loc.T("bar.imageFrame"), () => { });
             sb.Click += (s, e) => StylePopup(sb, ImageCard.Styles);
             Add(sb);
-            Add(U.IconToggle("tape", Loc.T("bar.tape"), one.It.Tape, on => { one.It.Tape = on; one.Refresh(); Commit(); }, 17));
+            Add(U.IconToggle("tape", Loc.T("bar.tape"), one.It.Tape, on => { one.It.Tape = on; one.Refresh(); Commit(); }, U.Sz(17, 18)));
             Add(B("eye", Loc.T("bar.enlarge"), one.Open));
         }
         if (one is ListCard lc)
         {
-            Add(U.IconToggle("eye", Loc.T("bar.hideDone"), lc.It.HideDone, on => { lc.It.HideDone = on; lc.Refresh(); Commit(); }, 17));
+            Add(U.IconToggle("eye", Loc.T("bar.hideDone"), lc.It.HideDone, on => { lc.It.HideDone = on; lc.Refresh(); Commit(); }, U.Sz(17, 18)));
             if (lc.It.Entries.Any(e => e.D)) Add(B("check", Loc.T("bar.clearDone"), () => { lc.ClearDone(); Commit(); BuildBar(); }));
-            Add(U.IconToggle("pen", Loc.T("bar.handwriting"), lc.It.Font == "hand", on => { lc.It.Font = on ? "hand" : null; lc.Refresh(); Commit(); }, 17));
+            Add(U.IconToggle("pen", Loc.T("bar.handwriting"), lc.It.Font == "hand", on => { lc.It.Font = on ? "hand" : null; lc.Refresh(); Commit(); }, U.Sz(17, 18)));
             Add(CardSizeStepper(lc, ListCard.DefaultSize));
         }
         if (one is LinkCard lk)
@@ -307,7 +324,7 @@ public sealed partial class BoardView
         for (int i = 1; i <= 5; i++)
         {
             int k = i;
-            var sb = new Button { Style = U.S("IconBtn"), Width = 20, Height = 28, Focusable = false, ToolTip = Loc.F("bar.rating", k), Content = Icons.Get("star", 14, 1.6, i <= rating ? Pal.Br("#F5B82E") : null, fill: i <= rating) };
+            var sb = new Button { Style = U.S("IconBtn"), Width = U.Sz(20, 28), Height = 28, Focusable = false, ToolTip = Loc.F("bar.rating", k), Content = Icons.Get("star", U.Sz(14, 16), 1.6, i <= rating ? Pal.Br("#F5B82E") : null, fill: i <= rating) };
             sb.Click += (s, e) => SetRating(k);
             rp.Children.Add(sb);
         }
@@ -315,7 +332,7 @@ public sealed partial class BoardView
         if (one != null)
         {
             bool hasRem = one.It.Remind != null && !one.It.RemindDone;
-            var al = new Button { Style = U.S("IconBtn"), Focusable = false, ToolTip = hasRem ? Loc.F("bar.reminder", Reminders.When(one.It.Remind.Value, DateTime.Now)) : Loc.T("bar.setReminder"), Content = Icons.Get("alarm", 17, 1.9, hasRem ? Pal.Br("#E8823A") : null) };
+            var al = new Button { Style = U.S("IconBtn"), Focusable = false, ToolTip = hasRem ? Loc.F("bar.reminder", Reminders.When(one.It.Remind.Value, DateTime.Now)) : Loc.T("bar.setReminder"), Content = Icons.Get("alarm", U.Sz(17, 18), 1.9, hasRem ? Pal.Br("#E8823A") : null) };
             al.Click += (s, e) => RemindPopup(al, one);
             Add(al);
             var tg = B("tag", one.It.Tags.Count > 0 ? Loc.F("bar.tags", string.Join(", ", one.It.Tags.Select(t => "#" + t))) : Loc.T("bar.addTag"), () => { });
@@ -343,7 +360,7 @@ public sealed partial class BoardView
         }
         layerUp = layerDown = null;
         bool locked = Sel.All(v => v.It.Locked);
-        Add(U.IconToggle(locked ? "lock" : "unlock", locked ? Loc.T("ctx.unlock") : Loc.T("bar.lock"), locked, on => ToggleLock(), 17));
+        Add(U.IconToggle(locked ? "lock" : "unlock", locked ? Loc.T("ctx.unlock") : Loc.T("bar.lock"), locked, on => ToggleLock(), U.Sz(17, 18)));
         Add(B("copy", Loc.T("bar.duplicate"), Duplicate));
         Add(B("trash", Loc.T("bar.delete"), () => DeleteCards(Sel.ToList())));
         var more = B("more", Loc.T("bar.more"), () => { });
@@ -394,7 +411,7 @@ public sealed partial class BoardView
             var id = s.Id;
             var b = new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(4), Background = Pal.Br(s.Fill), BorderBrush = Pal.Br(s.Accent),
+                Width = U.Sz(26, 30), Height = U.Sz(26, 30), CornerRadius = new CornerRadius(U.Sz(13, 15)), Margin = new Thickness(4), Background = Pal.Br(s.Fill), BorderBrush = Pal.Br(s.Accent),
                 BorderThickness = new Thickness(Sel[0].It.Color == id ? 3 : 1.5), Cursor = Cursors.Hand, ToolTip = s.Name
             };
             g.Children.Add(b);
@@ -416,7 +433,7 @@ public sealed partial class BoardView
         foreach (var c in cols)
         {
             var cc = c;
-            var b = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Margin = new Thickness(3), Cursor = Cursors.Hand, BorderThickness = new Thickness(1.5), BorderBrush = Pal.Br("#55888888"), Background = c == null ? Brushes.Transparent : Pal.Br(c), ToolTip = c == null ? Loc.T("bar.default") : null };
+            var b = new Border { Width = U.Sz(24, 28), Height = U.Sz(24, 28), CornerRadius = new CornerRadius(U.Sz(12, 14)), Margin = new Thickness(3), Cursor = Cursors.Hand, BorderThickness = new Thickness(1.5), BorderBrush = Pal.Br("#55888888"), Background = c == null ? Brushes.Transparent : Pal.Br(c), ToolTip = c == null ? Loc.T("bar.default") : null };
             if (c == null) b.Child = Icons.Get("close", 12, 2, Pal.Br("#888888"));
             b.MouseLeftButtonDown += (s, e) => { e.Handled = true; pop.IsOpen = false; nc.Format(mark ? "mark" : "color", cc); };
             sp.Children.Add(b);
@@ -465,7 +482,7 @@ public sealed partial class BoardView
         var all = Host.Book.AllItems().SelectMany(x => x.item.Tags).GroupBy(t => t, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
         void Chip(WrapPanel wp, string t, bool remove)
         {
-            var b = new Button { Style = U.S("FlatBtn"), Padding = new Thickness(9, 3, 9, 4), Margin = new Thickness(0, 0, 5, 5), FontSize = 12, Content = "#" + t + (remove ? "  ×" : "") };
+            var b = new Button { Style = U.S("FlatBtn"), Padding = new Thickness(9, 3, 9, 4), Margin = new Thickness(0, 0, 5, 5), FontSize = 12, MinHeight = U.Sz(0, 28), Content = "#" + t + (remove ? "  ×" : "") };
             b.Click += (s, e) =>
             {
                 if (remove) tags.RemoveAll(x => x.Equals(t, StringComparison.OrdinalIgnoreCase));

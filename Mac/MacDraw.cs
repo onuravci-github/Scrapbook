@@ -10,9 +10,11 @@ namespace Scrapbook
         /// <summary>The text color is an inherited value here, so the shape can simply follow it.</summary>
         public static void FollowText(Shape p, bool fill)
         {
-            var color = Avalonia.AvaloniaObjectExtensions.GetObservable(p, TextElement.ForegroundProperty);
-            p.Bind(Shape.StrokeProperty, color);
-            if (fill) p.Bind(Shape.FillProperty, color);
+            void Take() { var c = p.GetValue(TextElement.ForegroundProperty); p.Stroke = c; if (fill) p.Fill = c; }
+            p.PropertyChanged += (_, e) => { if (e.Property == TextElement.ForegroundProperty) Take(); };
+            // a popup's content gets its colours before it has a parent; the change is not always announced (black icons)
+            p.AttachedToVisualTree += (_, _) => Take();
+            Take();
         }
 
         public static Avalonia.Media.FormattedText Heavy(string s, double size) =>
@@ -63,9 +65,15 @@ namespace Scrapbook
             return usable[name] = face != null && face.FamilyName.Equals(name, StringComparison.OrdinalIgnoreCase) && Letters.All(c => face.GetGlyph(c) != 0);
         }
 
+        /// <summary>
+        /// Plain text on the pages. Its letters are as wide as those of Segoe UI on Windows (measured: the same to 1 %), so a note breaks
+        /// its lines at the same words on both systems. The interface itself has Inter, which is 7 % wider.
+        /// </summary>
+        public static readonly FontFamily Page = new("Helvetica, Arial");
+
         static string HandName(string windows) => Hands.GetValueOrDefault(windows, new[] { windows }).FirstOrDefault(Usable);
-        public static FontFamily Hand(string windows) => HandName(windows) is string n ? new FontFamily(n) : FontFamily.Default;
-        public static FontFamily Body(string windows) => windows != "Segoe UI" && Usable(windows) ? new FontFamily(windows) : FontFamily.Default;
+        public static FontFamily Hand(string windows) => HandName(windows) is string n ? new FontFamily(n) : Page;
+        public static FontFamily Body(string windows) => windows != "Segoe UI" && Usable(windows) ? new FontFamily(windows) : Page;
 
         /// <summary>The counterparts are drawn larger or smaller at the same point size.</summary>
         public static double Scale(string windows) => HandName(windows) switch { "Noteworthy" => 0.88, "Chalkboard SE" => 1.12, "Apple Chancery" => 0.72, "Snell Roundhand" => 0.8, _ => 1 };
@@ -93,29 +101,33 @@ namespace Scrapbook.UI
         // ---------------------------------------------------------------- pictures
         static readonly Dictionary<string, WeakReference<BitmapSource>> imgCache = new();
 
-        /// <summary>The file's bytes when Skia can read them, otherwise a PNG made by macOS (heic, tiff, avif).</summary>
-        static SKCodec Open(string path, out SKData data)
+        /// <summary>The file's bytes when Skia can read them, otherwise a PNG made by macOS (heic, tiff, avif) unless <paramref name="quick"/>.</summary>
+        static SKCodec Open(string path, out SKData data, bool quick = false)
         {
             using (var fs = Vault.OpenRead(path)) data = SKData.Create(fs);
             var codec = SKCodec.Create(data);
-            if (codec != null || Native.ToPng(path) is not byte[] png) return codec;
+            if (codec != null || quick || Native.ToPng(path) is not byte[] png) return codec;
             data.Dispose(); data = SKData.CreateCopy(png);
             return SKCodec.Create(data);
         }
 
         static bool Turned(SKEncodedOrigin o) => o is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 
-        /// <summary>Decodes an image, scaled down to at most the given width and turned upright. Safe to call from a background thread.</summary>
-        public static BitmapSource LoadImage(string path, int maxW)
+        /// <summary>
+        /// Decodes an image, scaled down to at most the given width and turned upright. Safe to call from a background thread.
+        /// quick: null at once for a picture macOS would have to convert first (for the UI thread, when the picture is loaded again anyway).
+        /// </summary>
+        public static BitmapSource LoadImage(string path, int maxW, bool quick = false)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
             var key = path + "|" + maxW;
             lock (imgCache) if (imgCache.TryGetValue(key, out var wr) && wr.TryGetTarget(out var bs)) return bs;
             try
             {
-                using var codec = Open(path, out var data);
+                using var codec = Open(path, out var data, quick);
                 using (data)
                 {
+                    if (codec == null && quick) return null;
                     if (codec == null) { Store.Log("could not open image " + path); return null; }
                     using var bmp = Upright(codec, maxW, int.MaxValue);
                     var result = ToAvalonia(bmp);
@@ -162,8 +174,8 @@ namespace Scrapbook.UI
         {
             try
             {
-                using var codec = Open(path, out var data);
-                using (data) return codec == null ? Size.Empty : Turned(codec.EncodedOrigin) ? new Size(codec.Info.Height, codec.Info.Width) : new Size(codec.Info.Width, codec.Info.Height);
+                using var codec = Open(path, out var data, quick: true);
+                using (data) return codec == null ? Native.PictureSize(path) is { } p ? new Size(p.Width, p.Height) : Size.Empty : Turned(codec.EncodedOrigin) ? new Size(codec.Info.Height, codec.Info.Width) : new Size(codec.Info.Width, codec.Info.Height);
             }
             catch { return Size.Empty; }
         }

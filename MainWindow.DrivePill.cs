@@ -25,7 +25,7 @@ public sealed partial class MainWindow
 
     FrameworkElement BuildDrivePill()
     {
-        drivePillText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+        drivePillText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = U.Sz(12.5, 13), TextTrimming = TextTrimming.CharacterEllipsis };
         var icon = Icons.Get("cloud", 16, 2);
         ((FrameworkElement)icon).Margin = new Thickness(0, 0, 7, 0);
         ((FrameworkElement)icon).VerticalAlignment = VerticalAlignment.Center;
@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         t.Triggers.Add(hover);
         drivePill = new Button { Template = t };
 #endif
-        drivePill.Content = dp; drivePill.Width = 160; drivePill.Height = 32; drivePill.Cursor = Cursors.Hand; drivePill.Focusable = false; drivePill.Margin = new Thickness(0, 0, 8, 0); drivePill.VerticalAlignment = VerticalAlignment.Center;
+        drivePill.Content = dp; drivePill.Width = U.Sz(160, 172); drivePill.Height = 32; drivePill.Cursor = Cursors.Hand; drivePill.Focusable = false; drivePill.Margin = new Thickness(0, 0, 8, 0); drivePill.VerticalAlignment = VerticalAlignment.Center;
         drivePill.SetResourceReference(ForegroundProperty, "C.Ink");
         drivePill.Click += (s, e) => { OpenSecurity(); UpdateDrivePill(); };
         drivePillTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };

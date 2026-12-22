@@ -43,7 +43,7 @@ public sealed class UpdateToast : Window
         var sp = new StackPanel { Margin = new Thickness(14, 0, 0, 0) };
         Grid.SetColumn(sp, 1);
         sp.Children.Add(new TextBlock { Text = Loc.T("update.kicker"), FontSize = 12, Foreground = Pal.Br("#9A7B4F"), FontWeight = FontWeights.SemiBold });
-        sp.Children.Add(new TextBlock { Text = Loc.F("update.title", app, version), FontFamily = U.Hand, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4), LineHeight = 26 });
+        sp.Children.Add(new TextBlock { Text = Loc.F("update.title", app, version), FontFamily = U.Hand, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4), LineHeight = U.Sz(26, double.NaN) });
         var body = CleanNotes(notes);
         if (body.Length > 0)
         {
@@ -51,7 +51,7 @@ public sealed class UpdateToast : Window
             sp.Children.Add(new ScrollViewer
             {
                 MaxHeight = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false,
-                Content = new TextBlock { Text = body, FontSize = 12.5, Foreground = Pal.Br("#5A4A36"), TextWrapping = TextWrapping.Wrap, LineHeight = 18 }
+                Content = new TextBlock { Text = body, FontSize = U.Sz(12.5, 13), Foreground = Pal.Br("#5A4A36"), TextWrapping = TextWrapping.Wrap, LineHeight = 18 }
             });
         }
         var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
@@ -62,7 +62,7 @@ public sealed class UpdateToast : Window
         g.Children.Add(sp);
         paper.Children.Add(g);
 
-        var close = new Button { Content = Icons.Get("close", 13, 2, Pal.Br("#8A8072")), Width = 26, Height = 26, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Style = U.S("IconBtn"), Focusable = false, ToolTip = Loc.T("common.close") };
+        var close = new Button { Content = Icons.Get("close", 13, 2, Pal.Br("#8A8072")), Width = U.Sz(26, 28), Height = U.Sz(26, 28), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Style = U.S("IconBtn"), Focusable = false, ToolTip = Loc.T("common.close") };
         close.Click += (s, e) => Dismiss();
         paper.Children.Add(close);
 

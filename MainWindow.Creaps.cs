@@ -131,7 +131,7 @@ public sealed partial class MainWindow
     {
         var ink = Pal.Br("#5A3413");
         var cup = Icons.Get("coffee", 15, 2.1, ink);
-        var text = new TextBlock { Text = Loc.T("creaps.coffee"), Foreground = ink, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(7, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = Loc.T("creaps.coffee"), Foreground = ink, FontWeight = FontWeights.SemiBold, FontSize = U.Sz(12.5, 13), Margin = new Thickness(7, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
         var heart = Icons.Get("heart", 11, 1.6, Pal.Br("#E0614A"), fill: true);
         heart.Margin = new Thickness(6, 0, 0, 0);
         var face = new Border

@@ -69,7 +69,7 @@ public sealed class SecurityWindow : Window
             Row(Btn(Loc.T("sec.changePassword"), "pen", main.ChangeNotebookPassword), Btn(Loc.T("sec.turnOff"), "unlock", main.TurnEncryptionOff));
         }
         else Row(Btn(Loc.T("sec.turnOn"), "lock", main.TurnEncryptionOn, true));
-        var note = Dlg.Text(Loc.T("sec.linkedNote")); note.FontSize = 11.5; sp.Children.Add(note);
+        var note = Dlg.Text(Loc.T("sec.linkedNote")); note.FontSize = U.Sz(11.5, 12); sp.Children.Add(note);
         Line();
 
         // ---- backups
@@ -93,7 +93,7 @@ public sealed class SecurityWindow : Window
             sp.Children.Add(path);
             Row(Btn(Loc.T("backup.chooseFolder"), "folder", ChooseFolder));
         }
-        if (!GoogleDrive.Available) { var nd = Dlg.Text(Loc.T("drive.unavailable")); nd.FontSize = 11.5; sp.Children.Add(nd); }
+        if (!GoogleDrive.Available) { var nd = Dlg.Text(Loc.T("drive.unavailable")); nd.FontSize = U.Sz(11.5, 12); sp.Children.Add(nd); }
         Switch(Loc.T("backup.videos"), Cfg.BackupVideos, on => Cfg.BackupVideos = on);
 
         // automatic: Off / Regular (+ interval)
@@ -127,7 +127,7 @@ public sealed class SecurityWindow : Window
         // privacy
         var p = new TextBlock { Margin = new Thickness(0, 12, 0, 0), FontSize = 12 };
 #if MAC
-        p.Text = Loc.T("sec.privacy"); p.TextDecorations = TextDecorations.Underline; p.Cursor = Cursors.Hand; p.HorizontalAlignment = HorizontalAlignment.Left;
+        p.Text = Loc.T("sec.privacy"); p.TextDecorations = TextDecorations.Underline; p.Cursor = U.PointingHand; p.HorizontalAlignment = HorizontalAlignment.Left;
         p.SetResourceReference(TextBlock.ForegroundProperty, "C.Accent");
         p.MouseLeftButtonDown += (s, e) => BoardView.OpenUrl(MainWindow.PrivacyUrl);
 #else
@@ -169,7 +169,7 @@ public sealed class SecurityWindow : Window
         {
             var last = Dlg.Text(BackupPolicy.LastText(Cfg.LastBackupUtc, DateTime.Now) + (Cfg.BackupPending ? "  ·  " + Loc.T("backup.pending") : ""), 12); inner.Children.Add(last);
             var row = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-            var dis = new Button { Style = U.S("FlatBtn"), Content = Loc.T("drive.disconnect"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            var dis = new Button { Style = U.S("FlatBtn"), Content = Loc.T("drive.disconnect"), FontSize = U.Sz(12.5, 13), VerticalAlignment = VerticalAlignment.Center };
             dis.Click += (s, e) => Disconnect();
             DockPanel.SetDock(dis, Dock.Right); row.Children.Add(dis);
             var now = U.TextBtn(Loc.T("backup.now"), "export", async () => { await main.BackUpAsync(manual: true); if (IsLoaded) Build(); }, true);
@@ -208,7 +208,7 @@ public sealed class SecurityWindow : Window
 
     async void Disconnect()
     {
-        if (!main.Confirm(Loc.T("drive.disconnectTitle"), Loc.T("drive.disconnectText"))) return;
+        if (!main.Confirm(Loc.T("drive.disconnectTitle"), Loc.T("drive.disconnectText"), "mac.do.disconnect")) return;
         await GoogleDrive.DisconnectAsync();
         Cfg.BackupToDrive = false; Cfg.DriveEmail = null; Cfg.Save();
         main.UpdateDrivePill();

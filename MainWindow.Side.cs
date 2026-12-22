@@ -41,13 +41,13 @@ public sealed partial class MainWindow
         dp.Children.Add(head);
 
         // search
-        search = new TextBox { Style = U.S("Field"), Padding = new Thickness(30, 7, 8, 7), FontSize = 13 };
+        search = new TextBox { Style = U.S("Field"), Padding = new Thickness(30, 7, 8, 7), FontSize = U.Sz(13, 14) };
         var sg = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         sg.Children.Add(search);
         var si = new ContentControl { Content = Icons.Get("search", 15), Margin = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Focusable = false };
         si.SetResourceReference(ForegroundProperty, "C.Sub");
         sg.Children.Add(si);
-        var ph = new TextBlock { Text = Loc.T("side.search"), Margin = new Thickness(31, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, FontSize = 13 };
+        var ph = new TextBlock { Text = Loc.T("side.search"), Margin = new Thickness(31, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, FontSize = U.Sz(13, 14) };
         ph.SetResourceReference(TextBlock.ForegroundProperty, "C.Sub");
         sg.Children.Add(ph);
         search.TextChanged += (s, e) =>
@@ -73,6 +73,9 @@ public sealed partial class MainWindow
         var foot = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         var settings = U.IconBtn("gear", Loc.T("settings.title"), () => { }, 18, "CoverBtn");
         settings.Click += (s, e) => SettingsPopup(settings);
+#if MAC
+        settingsBtn = settings;
+#endif
         DockPanel.SetDock(settings, Dock.Right);
         foot.Children.Add(settings);
         var addSec = new Button { Style = U.S("RowBtn"), Content = RowContent("plus", Loc.T("section.new"), null) };
@@ -127,7 +130,7 @@ public sealed partial class MainWindow
 
     static TextBlock Count(string s)
     {
-        var t = new TextBlock { Text = s, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) };
+        var t = new TextBlock { Text = s, FontSize = U.Sz(11.5, 12), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) };
         t.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
         return t;
     }
@@ -168,7 +171,7 @@ public sealed partial class MainWindow
         tree.Children.Clear();
         if (view != null) { BuildResults(); return; }
 
-        var lbl = new TextBlock { Text = Loc.T("side.sectionsHeader"), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(8, 8, 0, 6), Opacity = 0.8 };
+        var lbl = new TextBlock { Text = Loc.T("side.sectionsHeader"), FontSize = U.Sz(11, 12), FontWeight = FontWeights.Bold, Margin = new Thickness(8, 8, 0, 6), Opacity = U.Sz(0.8, 1) };
         lbl.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
         tree.Children.Add(lbl);
         foreach (var s in Book.Sections) tree.Children.Add(SectionRow(s));
@@ -178,7 +181,7 @@ public sealed partial class MainWindow
     /// <summary>Clickable icon at the start of a row: clicking it opens the emoji/icon picker.</summary>
     Button IconButton(string icon, Brush brush, Action<string> set, string[] icons, double size = 16)
     {
-        var b = new Button { Style = U.S("CoverBtn"), Width = 26, Height = 26, Focusable = false, ToolTip = Loc.T("side.changeIcon"), Content = Glyph.Make(icon, size, brush), Margin = new Thickness(-4, -2, 5, -2) };
+        var b = new Button { Style = U.S("CoverBtn"), Width = U.Sz(26, 28), Height = U.Sz(26, 28), Focusable = false, ToolTip = Loc.T("side.changeIcon"), Content = Glyph.Make(icon, size, brush), Margin = new Thickness(-4, -2, 5, -2) };
         b.Click += (o, e) => { e.Handled = true; Glyph.Pick(b, icon, v => { set(v); Changed(); RebuildSide(); UpdateTopForce(); }, icons); };
         return b;
     }
@@ -192,7 +195,7 @@ public sealed partial class MainWindow
         var chev = new ContentControl { Content = Icons.Get(s.Collapsed ? "chevright" : "chevdown", 13), Focusable = false, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         chev.SetResourceReference(ForegroundProperty, "C.CoverSub");
         var add = U.IconBtn("plus", s.Diary ? Loc.T("side.todayPage") : Loc.T("page.new"), () => { if (s.Diary) OpenDay(DateTime.Today); else NewPage(s); }, 14, "CoverBtn");
-        add.Width = add.Height = 24;
+        add.Width = add.Height = U.Sz(24, 28);
         add.Opacity = 0;
         var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { add, Count(s.Pages.Count.ToString()), chev } };
         var dp = new DockPanel();
@@ -272,7 +275,7 @@ public sealed partial class MainWindow
             var box = new StackPanel { Width = 30, Margin = new Thickness(0, 0, 9, 0) };
             var n = new TextBlock { Text = d.Day.ToString(), FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = U.Hand };
             n.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverInk");
-            var w = new TextBlock { Text = Loc.ShortDay(d.DayOfWeek), FontSize = 9.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -3, 0, 0) };
+            var w = new TextBlock { Text = Loc.ShortDay(d.DayOfWeek), FontSize = U.Sz(9.5, 11), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -3, 0, 0) };
             w.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
             box.Children.Add(n); box.Children.Add(w);
             lead = box;
@@ -287,7 +290,11 @@ public sealed partial class MainWindow
         var title = p.Day is DateTime dd ? (dd.Date == DateTime.Today ? Loc.T("day.today") : dd.Date == DateTime.Today.AddDays(-1) ? Loc.T("day.yesterday") : Loc.F("cal.monthYear", Notebook.MonthName(dd.Month), dd.Year)) : p.Title;
         dp.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         var b = new Button { Style = U.S("RowBtn"), Content = dp, Padding = new Thickness(20, p.Day != null ? 3 : 4, 8, p.Day != null ? 3 : 4), Tag = p };
+        #if MAC   // the way around the notebook is never grey; the open page has the bar behind it
+        b.SetResourceReference(ForegroundProperty, "C.CoverInk");
+#else
         b.SetResourceReference(ForegroundProperty, p == Cur ? "C.CoverInk" : "C.CoverSub");
+#endif
         if (p == Cur) { b.SetResourceReference(BackgroundProperty, "C.SideSel"); b.FontWeight = FontWeights.SemiBold; }
         b.Click += (o, e) => { view = null; Navigate(p); };
         b.MouseDoubleClick += (o, e) => { e.Handled = true; if (p.Day == null) Rename(b, p.Title, t => { p.Title = t; UpdateTopForce(); }); };
@@ -522,7 +529,7 @@ public sealed partial class MainWindow
     void DeletePage(Section s, Page p)
     {
         int n = p.Items.Count;
-        if (n > 0 && !Confirm(Loc.F("confirm.deletePageTitle", p.Title), Loc.F("confirm.deletePageBody", n))) return;
+        if (n > 0 && !Confirm(Loc.F("confirm.deletePageTitle", p.Title), Loc.F("confirm.deletePageBody", n), "mac.do.delete")) return;
         foreach (var it in p.Items) Book.Trash.Insert(0, new TrashEntry { Item = it, PageId = null, PageTitle = p.Title });
         int idx = s.Pages.IndexOf(p);
         s.Pages.Remove(p);
@@ -535,7 +542,7 @@ public sealed partial class MainWindow
     void DeleteSection(Section s)
     {
         int n = s.Pages.Sum(p => p.Items.Count);
-        if (!Confirm(Loc.F("confirm.deleteSectionTitle", s.Name), n > 0 ? Loc.F("confirm.deleteSectionBody", s.Pages.Count, n) : Loc.T("confirm.deleteSectionEmpty"))) return;
+        if (!Confirm(Loc.F("confirm.deleteSectionTitle", s.Name), n > 0 ? Loc.F("confirm.deleteSectionBody", s.Pages.Count, n) : Loc.T("confirm.deleteSectionEmpty"), "mac.do.delete")) return;
         foreach (var p in s.Pages) foreach (var it in p.Items) Book.Trash.Insert(0, new TrashEntry { Item = it, PageTitle = s.Name + " › " + p.Title });
         Book.Sections.Remove(s);
         if (Book.Sections.Count == 0) Book.Sections.Add(new Section { Name = Loc.T("section.general"), Pages = { new Page() } });
@@ -619,14 +626,14 @@ public sealed partial class MainWindow
         string text = it == null ? p.Title : it.Summary();
         if (string.IsNullOrWhiteSpace(text)) text = it?.KindName ?? "";
         if (terms.Length > 0 && it != null) text = Txt.Snippet(it.SearchText(), terms, 110);
-        var tb = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxHeight = 38, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12.5 };
+        var tb = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxHeight = U.Sz(38, 40), TextTrimming = TextTrimming.CharacterEllipsis, FontSize = U.Sz(12.5, 13) };
         tb.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverInk");
         top.Children.Add(tb);
         sp.Children.Add(top);
         var sec = Book.SectionOf(p);
         var metaText = (sec?.Name ?? "") + " › " + p.Title + (it != null ? " · " + Txt.Ago(it.Modified) : "");
         if (view == "remind" && it?.Remind is DateTime rw) metaText = "⏰ " + Reminders.When(rw, DateTime.Now) + (it.Repeat != null ? " · " + Loc.Lower(Reminders.RepeatName(it.Repeat)) : "") + " · " + p.Title;
-        var meta = new TextBlock { Text = metaText, FontSize = 11, Margin = new Thickness(23, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var meta = new TextBlock { Text = metaText, FontSize = U.Sz(11, 12), Margin = new Thickness(23, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         meta.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
         sp.Children.Add(meta);
         var b = new Button { Style = U.S("RowBtn"), Content = sp, Padding = new Thickness(8, 7, 8, 7) };
@@ -646,7 +653,7 @@ public sealed partial class MainWindow
         var empty = new Button { Style = U.S("RowBtn"), Content = RowContent("trash", Loc.T("trash.emptyBtn"), null), Margin = new Thickness(0, 0, 0, 6) };
         empty.Click += (s, e) =>
         {
-            if (!Confirm(Loc.T("confirm.emptyTrashTitle"), Loc.F("confirm.emptyTrashBody", Book.Trash.Count))) return;
+            if (!Confirm(Loc.T("confirm.emptyTrashTitle"), Loc.F("confirm.emptyTrashBody", Book.Trash.Count), "mac.do.emptyTrash", final: true)) return;
             Book.Trash.Clear();
             SaveNow(true);
             int n = Store.CleanupMedia(Book);
@@ -667,9 +674,9 @@ public sealed partial class MainWindow
             dp.Children.Add(ic);
             var sp = new StackPanel();
             var s = t.Item.Summary();
-            var a = new TextBlock { Text = string.IsNullOrWhiteSpace(s) ? t.Item.KindName : s, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12.5 };
+            var a = new TextBlock { Text = string.IsNullOrWhiteSpace(s) ? t.Item.KindName : s, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = U.Sz(12.5, 13) };
             a.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverInk");
-            var m = new TextBlock { Text = (t.PageTitle ?? "") + " · " + Txt.Ago(t.When), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+            var m = new TextBlock { Text = (t.PageTitle ?? "") + " · " + Txt.Ago(t.When), FontSize = U.Sz(11, 12), TextTrimming = TextTrimming.CharacterEllipsis };
             m.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
             sp.Children.Add(a); sp.Children.Add(m);
             dp.Children.Add(sp);

@@ -12,7 +12,10 @@ public partial class MacApp : Application
     static string[] args = Array.Empty<string>();
     static string[] restart;
     static MainWindow main;
-    static NativeMenuItem menuSettings, menuHelp;
+    /// <summary>The items of the app's own menu by the key of their text.</summary>
+    static readonly Dictionary<string, NativeMenuItem> menu = new();
+    /// <summary>⌘ (Ctrl when the Mac version runs on Windows for the tests).</summary>
+    internal static readonly Avalonia.Input.KeyModifiers Command = OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
     /// <summary>The app is already on its way out.</summary>
     internal static bool Ending;
 
@@ -26,6 +29,7 @@ public partial class MacApp : Application
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Store.Log("FATAL: " + e.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, e) => { Store.Log("task: " + e.Exception?.InnerException?.Message); e.SetObserved(); };
 #if LOCAL_TESTS
+        if (PlatformTests.TryEnd(args)) return 1;
         if (PlatformTests.TryRun(args, out int answer)) return answer;
         if (MacTests.TryRun(args, out int code)) return code;
 #endif
@@ -49,13 +53,17 @@ public partial class MacApp : Application
             catch (Exception e) { Store.Log("restart: " + e.Message); }
         }
         // everything is saved; tidying up must never keep the app (and with it an update or the Mac's shutdown) waiting
-        new Thread(() => { Thread.Sleep(5000); Store.Log("quit: ended the hard way"); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
+        Native.EndWithin(5000);
         Vault.CleanTemp();   // decrypted copies made for other programs
         SingleInstance.Release(id);
+        if (OperatingSystem.IsMacOS()) Native.EndProcess(exit);
         return exit;
     }
 
-    public static AppBuilder Build() => AppBuilder.Configure<MacApp>().UsePlatformDetect();
+    public static AppBuilder Build() => WithFont(AppBuilder.Configure<MacApp>().UsePlatformDetect());
+
+    /// <summary>The interface font (also for the pictures of the self-tests). Without it Avalonia takes Helvetica, which has no medium weights and cuts the dots of Ö, Ü and İ.</summary>
+    internal static AppBuilder WithFont(AppBuilder b) => b.WithInterFont().With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
 
     /// <summary>Opens the app again once this process is done (after a language change).</summary>
     public static void RestartOnExit(List<string> arguments) => restart = arguments.ToArray();
@@ -64,9 +72,12 @@ public partial class MacApp : Application
     {
         AvaloniaXamlLoader.Load(this);
         // the app's menu at the top left of the screen: Avalonia reads it now and ignores a later one (the texts follow in Prepare)
-        NativeMenuItem Entry(Action<MainWindow> act) { var i = new NativeMenuItem("…"); i.Click += (_, _) => { if (main != null) { main.ShowFromTray(); act(main); } }; return i; }
-        menuSettings = Entry(w => w.OpenSettingsPublic()); menuHelp = Entry(w => w.ShowHelpPublic());
-        NativeMenu.SetMenu(this, new NativeMenu { menuSettings, menuHelp });
+        NativeMenuItem Entry(string key, Action<MainWindow> act) { var i = menu[key] = new NativeMenuItem("…"); i.Click += (_, _) => { if (main != null) { main.ShowFromTray(); act(main); } }; return i; }
+        var about = menu["mac.menu.about"] = new NativeMenuItem("…"); about.Click += (_, _) => Native.ShowAbout();
+        var settings = Entry("mac.menu.settings", w => w.OpenSettingsPublic()); settings.Gesture = new(Avalonia.Input.Key.OemComma, Command);
+        var all = new NativeMenu { about, new NativeMenuItemSeparator(), settings };
+        if (MacUpdate.CanUpdate) all.Add(Entry("mac.menu.updates", w => w.CheckForUpdates(manual: true)));
+        NativeMenu.SetMenu(this, all);
         Mouse.Init();
         // WPF turns and scales around the top left corner unless told otherwise
         Visual.RenderTransformOriginProperty.OverrideDefaultValue<Control>(Avalonia.RelativePoint.TopLeft);
@@ -87,6 +98,7 @@ public partial class MacApp : Application
         {
             Ending = true;
             try { main?.SaveForShutdown(); } catch (Exception e) { Store.Log("save on quit: " + e.Message); }
+            Native.EndWithin(15_000);
         };
         // only once the message loop runs: the lock screen waits for an answer
         Avalonia.Threading.Dispatcher.UIThread.Post(Start);
@@ -117,12 +129,24 @@ public partial class MacApp : Application
         main.Open(nb);
     }
 
+    /// <summary>Avalonia adds Services, Hide, Hide Others, Show All and Quit to the same menu, always in English: found once, then named like the rest.</summary>
+    static void NameMenu()
+    {
+        foreach (var i in NativeMenu.GetMenu(Current).Items.OfType<NativeMenuItem>())
+        {
+            var key = i.Header switch { "Services" => "mac.menu.services", "Hide Others" => "mac.menu.hideOthers", "Show All" => "mac.menu.showAll", "Quit" => "mac.menu.quit", _ => i.Header == "Hide " + Current.Name ? "mac.menu.hide" : null };
+            if (key == null || !menu.TryAdd(key, i)) continue;
+            if (key == "mac.menu.hideOthers") i.Gesture = new(Avalonia.Input.Key.H, Avalonia.Input.KeyModifiers.Meta | Avalonia.Input.KeyModifiers.Alt);   // Avalonia gives it ⌥⌘Q
+        }
+        foreach (var (key, i) in menu) i.Header = Loc.T(key);
+    }
+
     /// <summary>Language, folders and look (also used by the self-tests).</summary>
     internal static void Prepare(Settings cfg, string lang, string data, string theme)
     {
         Loc.Init(lang ?? cfg.Language);
         foreach (var (k, t) in new[] { ("Cut", "mac.cut"), ("Copy", "ctx.copy"), ("Paste", "ctx.paste") }) Current.Resources["Text." + k] = Loc.T(t);
-        (menuSettings.Header, menuHelp.Header) = (Loc.T("mac.menu.settings"), Loc.T("help.title"));
+        NameMenu();
         Store.Init(data);
         Store.Log("started " + string.Join(" ", args) + " · language " + Loc.Lang);
         if (theme != null) cfg.Theme = theme;

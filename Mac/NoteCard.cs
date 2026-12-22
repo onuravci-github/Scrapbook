@@ -21,7 +21,7 @@ public sealed class NoteCard : CardView
     {
         body.CornerRadius = new CornerRadius(3);
         body.Padding = new Thickness(16, 14, 16, 16);
-        rt = new RichEditor { IsReadOnly = true, IsHitTestVisible = false, FontSize = 15, FontFamily = U.Ui };
+        rt = new RichEditor { IsReadOnly = true, IsHitTestVisible = false, FontSize = 15, FontFamily = MacFonts.Page };
         rt.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; B.EndEdit(); } };
         rt.TextChanged += () => { if (Editing) B.CardLayoutChanged(this); };
         rt.SelectionChanged += () => { if (Editing) SelectionFontChanged?.Invoke(); };

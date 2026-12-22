@@ -78,6 +78,7 @@ namespace System.Windows
             {
                 if (Scrapbook.MacApp.Ending) return;
                 Scrapbook.MacApp.Ending = true;
+                Scrapbook.Core.Native.EndWithin(15_000);   // everything is saved by now
                 // after the window that is just closing has closed
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => (a.ApplicationLifetime as A.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
             }
@@ -324,6 +325,22 @@ namespace System.Windows.Controls.Primitives
 
     public class Popup : A.Primitives.Popup
     {
+        static readonly List<Popup> open = new();
+
+        public Popup()
+        {
+            Opened += (_, _) => open.Add(this);
+            Closed += (_, _) => open.Remove(this);
+        }
+
+        /// <summary>Esc: closes the popup that lies on top (not the ones that only show something, like the copy of a dragged row).</summary>
+        public static bool CloseTop()
+        {
+            if (open.LastOrDefault(p => p.IsLightDismissEnabled) is not { } top) return false;
+            top.IsOpen = false;
+            return true;
+        }
+
         public bool StaysOpen { set => IsLightDismissEnabled = !value; }
         public bool AllowsTransparency { set { } }
         public PopupAnimation PopupAnimation { set { } }

@@ -117,6 +117,8 @@ public static class Keyboard
         mods = e.KeyModifiers; down.Remove(e.Key);
         if (e.Key is Key.LWin or Key.RWin) down.Clear();   // macOS reports no key-up while ⌘ is held
     }
+    /// <summary>After a key that came from the menu at the top of the screen: nobody holds it down.</summary>
+    internal static void Release(Key k) { down.Remove(k); mods = 0; }
     internal static void Reset() { down.Clear(); mods = 0; }
 }
 
@@ -124,7 +126,9 @@ public static class Cursors
 {
     static readonly Dictionary<StandardCursorType, Cursor> made = new();
     static Cursor C(StandardCursorType t) { if (!made.TryGetValue(t, out var c)) made[t] = c = new Cursor(t); return c; }
-    public static Cursor Hand => C(StandardCursorType.Hand);
+    /// <summary>The Windows version shows the hand over everything that can be pressed; a Mac keeps the arrow there.</summary>
+    public static Cursor Hand => C(StandardCursorType.Arrow);
+    public static Cursor Link => C(StandardCursorType.Hand);
     public static Cursor IBeam => C(StandardCursorType.Ibeam);
     public static Cursor Cross => C(StandardCursorType.Cross);
     public static Cursor Pen => C(StandardCursorType.Cross);

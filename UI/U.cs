@@ -47,15 +47,26 @@ public static partial class U
 #endif
     public static double BodyK => Theme.Current.BodyScale;
 #if MAC
-    public static readonly FontFamily Ui = FontFamily.Default;
+    public static readonly FontFamily Ui = FontFamily.Default;   // Inter, see MacApp.Build
+    /// <summary>A size on Windows and its counterpart on a Mac, where controls are larger and no text is smaller than 12.</summary>
+    public static double Sz(double windows, double mac) => mac;
+    /// <summary>The pointing hand; on a Mac it belongs to web links (and to the tool that moves the page).</summary>
+    public static Cursor PointingHand => Cursors.Link;
 #else
     public static readonly FontFamily Ui = new("Segoe UI");
+    /// <summary>A size on Windows and its counterpart on a Mac, where controls are larger and no text is smaller than 12.</summary>
+    public static double Sz(double windows, double mac) => windows;
+    /// <summary>The pointing hand; on a Mac it belongs to web links (and to the tool that moves the page).</summary>
+    public static Cursor PointingHand => Cursors.Hand;
 #endif
 
     public static void Res(FrameworkElement e, DependencyProperty p, string key) => e.SetResourceReference(p, "C." + key);
 
     public static TextBlock T(string text, double size = 13, string color = "Ink", FontWeight? w = null)
     {
+#if MAC
+        size = Math.Max(size, 12);
+#endif
         var t = new TextBlock { Text = text, FontSize = size, FontWeight = w ?? FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         if (color != null) Res(t, TextBlock.ForegroundProperty, color);
         return t;

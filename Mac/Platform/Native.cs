@@ -40,10 +40,16 @@ namespace Scrapbook.Core
             return false;
         }
 
-        /// <summary>Finder icon of the file (about 96 px). If the file does not exist, looks it up by extension.</summary>
-        public static Bitmap FileIcon(string pathOrExt)
+        static readonly Helper icons = new("Finder icons", 5000), pictures = new("picture converter", 15000);
+
+        /// <summary>
+        /// Finder icon of the file (about 96 px). If the file does not exist, looks it up by extension. Null when macOS has none or doesn't
+        /// answer in time; the card then shows a drawn one. Call it on a background thread.
+        /// </summary>
+        public static Bitmap FileIcon(string pathOrExt) => !Mac || string.IsNullOrEmpty(pathOrExt) ? null : icons.Ask(() => FinderIcon(pathOrExt));
+
+        static Bitmap FinderIcon(string pathOrExt)
         {
-            if (!Mac || string.IsNullOrEmpty(pathOrExt)) return null;
             try
             {
                 using var pool = new ObjC.Pool();
@@ -67,7 +73,10 @@ namespace Scrapbook.Core
 
         static IntPtr Workspace => ObjC.Send(ObjC.Class("NSWorkspace", ObjC.AppKit), "sharedWorkspace");
 
-        /// <summary>Quick Look thumbnail (video, pdf, etc.), at most size × size pixels. Null if unavailable. Call it on a background thread.</summary>
+        /// <summary>
+        /// Quick Look thumbnail (video, pdf, etc.), at most size × size pixels; for a film without one a picture from the film itself.
+        /// Null if unavailable. Call it on a background thread.
+        /// </summary>
         public static Bitmap Thumbnail(string path, int size)
         {
             if (!Mac) return null;
@@ -75,6 +84,15 @@ namespace Scrapbook.Core
             {
                 path = Vault.PlainPath(path) ?? path;   // encrypted media: Quick Look reads a decrypted temp copy
                 if (!File.Exists(path)) return null;
+                return QuickLook(path, size) ?? (UI.U.IsExt(path, UI.U.VideoExt) ? FilmPicture(path, size) : null);
+            }
+            catch (Exception e) { Store.Log("thumbnail: " + e.Message); return null; }
+        }
+
+        internal static Bitmap QuickLook(string path, int size)
+        {
+            try
+            {
                 using var pool = new ObjC.Pool();
                 const nuint Thumbnail = 1 << 2;   // a real preview only, never the file type's icon
                 var box = new ObjC.CGSize { W = size, H = size };
@@ -84,18 +102,51 @@ namespace Scrapbook.Core
                 try
                 {
                     var gen = ObjC.Send(ObjC.Class("QLThumbnailGenerator", ObjC.QuickLook), "sharedGenerator");
-                    ObjC.WithBlock("v24@?0@8@16", (rep, _) =>
+                    ObjC.WithBlock("v24@?0@8@16", (rep, error) =>
                     {
                         byte[] png = null;
-                        try { using var p = new ObjC.Pool(); if (rep != IntPtr.Zero) png = Png(ObjC.Send(rep, "CGImage")); }
+                        try
+                        {
+                            using var p = new ObjC.Pool();
+                            if (rep != IntPtr.Zero) png = Png(ObjC.Send(rep, "CGImage"));
+                            else Store.Log("Quick Look: nothing for " + Path.GetExtension(path) + ": " + ObjC.Error(error));
+                        }
                         finally { result.TrySetResult(png); }
                     }, block => ObjC.Send(gen, "generateBestRepresentationForRequest:completionHandler:", req, block));
-                    if (!result.Task.Wait(20_000)) { ObjC.Send(gen, "cancelRequest:", req); return null; }
+                    if (!result.Task.Wait(10_000)) { ObjC.Send(gen, "cancelRequest:", req); Store.Log("Quick Look: no answer in 10 s"); return null; }
                 }
                 finally { ObjC.Release(ref req); }
                 return result.Task.Result is byte[] b ? new Bitmap(new MemoryStream(b)) : null;
             }
-            catch (Exception e) { Store.Log("thumbnail: " + e.Message); return null; }
+            catch (Exception e) { Store.Log("Quick Look: " + e.Message); return null; }
+        }
+
+        /// <summary>A picture from the first second of a film, turned upright, at most size × size pixels.</summary>
+        internal static Bitmap FilmPicture(string path, int size)
+        {
+            IntPtr gen = IntPtr.Zero;
+            try
+            {
+                using var pool = new ObjC.Pool();
+                var asset = ObjC.Send(ObjC.Class("AVURLAsset", ObjC.AVFoundation), "URLAssetWithURL:options:", ObjC.FileUrl(path), IntPtr.Zero);
+                gen = ObjC.Send(ObjC.Alloc("AVAssetImageGenerator", ObjC.AVFoundation), "initWithAsset:", asset);
+                if (gen == IntPtr.Zero) return null;
+                ObjC.Set(gen, "setAppliesPreferredTrackTransform:", true);
+                ObjC.Set(gen, "setMaximumSize:", new ObjC.CGSize { W = size, H = size });
+                var result = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+                // the block's arguments are picture, time (a struct: where it goes depends on the processor) and error
+                ObjC.WithBlock("v56@?0^{CGImage=}8{?=qiIq}16@40", (image, _) =>
+                {
+                    byte[] png = null;
+                    try { using var p = new ObjC.Pool(); png = Png(image); } finally { result.TrySetResult(png); }
+                }, block => ObjC.Send(gen, "generateCGImageAsynchronouslyForTime:completionHandler:", ObjC.CMTime.From(1), block));
+                if (!result.Task.Wait(10_000)) ObjC.Send(gen, "cancelAllCGImageGeneration");
+                if (result.Task.IsCompleted && result.Task.Result is byte[] b) return new Bitmap(new MemoryStream(b));
+                Store.Log("film picture: none for " + Path.GetExtension(path));
+            }
+            catch (Exception e) { Store.Log("film picture: " + e.Message); }
+            finally { ObjC.Release(ref gen); }
+            return null;
         }
 
         // ---------------------------------------------------------------- ImageIO
@@ -124,11 +175,34 @@ namespace Scrapbook.Core
 
         /// <summary>
         /// PNG bytes of an image file the app's own decoder can't read (HEIC, AVIF, TIFF…), turned upright, at most 6000 px.
-        /// Null when macOS can't read it either (and always on other systems).
+        /// Null when macOS can't read it either or doesn't answer in time (and always on other systems). A large photo takes a moment:
+        /// call it on a background thread.
         /// </summary>
-        public static byte[] ToPng(string path)
+        public static byte[] ToPng(string path) => Mac ? pictures.Ask(() => Convert(path)) : null;
+
+        [DllImport(ObjC.ImageIO)] static extern IntPtr CGImageSourceCopyPropertiesAtIndex(IntPtr source, nuint index, IntPtr options);
+
+        /// <summary>Size of such a picture, upright, read from its header only. Null if unknown.</summary>
+        public static Avalonia.PixelSize? PictureSize(string path) => !Mac ? null : pictures.Ask<Avalonia.PixelSize?>(() =>
         {
-            if (!Mac) return null;
+            path = Vault.PlainPath(path);
+            if (path == null || !File.Exists(path)) return null;
+            using var pool = new ObjC.Pool();
+            IntPtr src = CGImageSourceCreateWithURL(ObjC.FileUrl(path), IntPtr.Zero), all = IntPtr.Zero;
+            if (src == IntPtr.Zero) return null;
+            try
+            {
+                all = CGImageSourceCopyPropertiesAtIndex(src, 0, IntPtr.Zero);
+                if (all == IntPtr.Zero) return null;
+                int Get(string n) => ObjC.Send(all, "objectForKey:", ObjC.Const(ObjC.ImageIO, "kCGImageProperty" + n)) is var v && v != IntPtr.Zero ? (int)ObjC.Send(v, "integerValue") : 0;
+                int w = Get("PixelWidth"), h = Get("PixelHeight");
+                return w <= 0 || h <= 0 ? null : Get("Orientation") >= 5 ? new(h, w) : new(w, h);   // 5 to 8: lying
+            }
+            finally { if (all != IntPtr.Zero) ObjC.CFRelease(all); ObjC.CFRelease(src); }
+        });
+
+        static byte[] Convert(string path)
+        {
             IntPtr src = IntPtr.Zero, img = IntPtr.Zero;
             try
             {
@@ -198,6 +272,27 @@ namespace Scrapbook.Core
         [DllImport("libc")] static extern int posix_spawnattr_destroy(IntPtr* attr);
         [DllImport("libc")] static extern int posix_spawn(int* pid, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, IntPtr fileActions, IntPtr* attr, IntPtr* argv, IntPtr envp);
 
+        [DllImport("libc")] static extern void _exit(int code);
+
+        /// <summary>
+        /// Ends the program here and now; call it when everything is saved. The usual way out runs the clean-up code of every loaded
+        /// framework first, and that can wait without end for a call that is still stuck in one of them: the window is gone, the app is not.
+        /// </summary>
+        internal static void EndProcess(int code)
+        {
+            Console.Out.Flush();
+            if (Mac) _exit(code); else Environment.Exit(code);
+        }
+
+        static int ending;
+
+        /// <summary>A safety net from the moment everything is saved: the app ends within the given time, whatever still runs.</summary>
+        internal static void EndWithin(int ms)
+        {
+            if (Interlocked.Exchange(ref ending, 1) != 0) return;
+            new Thread(() => { Thread.Sleep(ms); Store.Log("quit: ended the hard way"); EndProcess(0); }) { IsBackground = true, Name = "end" }.Start();
+        }
+
         internal static uint UserId => Mac ? getuid() : 0;
         internal static bool CanWrite(string path) => Mac && access(path, 2 /* W_OK */) == 0;
 
@@ -243,6 +338,14 @@ namespace Scrapbook.Core
                 awake = ObjC.Retain(ObjC.Send(ObjC.Send(ObjC.Class("NSProcessInfo"), "processInfo"), "beginActivityWithOptions:reason:", (IntPtr)userInitiatedAllowingIdleSystemSleep, ObjC.Str("Reminders ring on time")));
             }
             catch (Exception e) { Store.Log("app nap: " + e.Message); }
+        }
+
+        /// <summary>The system's own "About" window; it takes icon and version from Info.plist.</summary>
+        public static void ShowAbout()
+        {
+            if (!Mac) return;
+            try { using var pool = new ObjC.Pool(); ObjC.Send(ObjC.Send(ObjC.Class("NSApplication", ObjC.AppKit), "sharedApplication"), "orderFrontStandardAboutPanel:", IntPtr.Zero); }
+            catch (Exception e) { Store.Log("about: " + e.Message); }
         }
 
         /// <summary>The window frame follows the notebook theme.</summary>

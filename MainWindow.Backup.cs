@@ -193,7 +193,7 @@ public sealed partial class MainWindow
         catch (Exception e) { Store.Log("restore open: " + e.Message); Toast(Loc.T("backup.damaged")); return false; }
         using (b)
         {
-            if (!Confirm(Loc.T("backup.confirmTitle"), Loc.F("backup.confirmText", h.Created.ToLocalTime().ToString("g", Loc.Culture), b.Pages, b.Cards))) return false;
+            if (!Confirm(Loc.T("backup.confirmTitle"), Loc.F("backup.confirmText", h.Created.ToLocalTime().ToString("g", Loc.Culture), b.Pages, b.Cards), "mac.do.restore")) return false;
             SaveNow(true);
             var current = Store.Serialize(Book);
             try

@@ -24,17 +24,23 @@ public static class Dlg
         return w;
     }
 
-    public static TextBlock Title(string t) { var x = U.T(t, 16.5, "Ink", FontWeights.SemiBold); x.TextWrapping = TextWrapping.Wrap; x.TextTrimming = TextTrimming.None; return x; }
+    public static TextBlock Title(string t) { var x = U.T(t, U.Sz(16.5, 17), "Ink", FontWeights.SemiBold); x.TextWrapping = TextWrapping.Wrap; x.TextTrimming = TextTrimming.None; return x; }
     public static TextBlock Text(string t, double top = 6) { var x = U.T(t, 13, "Sub"); x.TextWrapping = TextWrapping.Wrap; x.TextTrimming = TextTrimming.None; x.Margin = new Thickness(0, top, 0, 0); return x; }
-    public static TextBlock Label(string t) { var x = U.T(t, 12.5, "Ink", FontWeights.SemiBold); x.Margin = new Thickness(0, 12, 0, 4); return x; }
-    public static TextBlock Error() { var x = U.T("", 12.5, "Ink"); x.Foreground = Pal.Br("#E5483F"); x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(0, 8, 0, 0); x.Visibility = Visibility.Collapsed; return x; }
+    public static TextBlock Label(string t) { var x = U.T(t, U.Sz(12.5, 13), "Ink", FontWeights.SemiBold); x.Margin = new Thickness(0, 12, 0, 4); return x; }
+    public static TextBlock Error() { var x = U.T("", U.Sz(12.5, 13), "Ink"); x.Foreground = Pal.Br("#E5483F"); x.TextWrapping = TextWrapping.Wrap; x.Margin = new Thickness(0, 8, 0, 0); x.Visibility = Visibility.Collapsed; return x; }
     public static void Show(TextBlock err, string msg) { err.Text = msg; err.Visibility = string.IsNullOrEmpty(msg) ? Visibility.Collapsed : Visibility.Visible; }
     public static PasswordBox Pw() => new() { Style = U.S("PwField"), FontSize = 14, Height = 36 };
+
+#if MAC   // a button says what it does; "OK" is for plain information
+    static string OkText => Loc.T("sec.continue");
+#else
+    static string OkText => Loc.T("common.ok");
+#endif
 
     public static StackPanel Buttons(params Button[] bs)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        foreach (var b in bs) { b.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(b); }
+        foreach (var b in bs) { b.Margin = new Thickness(8, 0, 0, 0); b.MinWidth = U.Sz(b.MinWidth, 84); row.Children.Add(b); }
         return row;
     }
 
@@ -60,7 +66,7 @@ public static class Dlg
             ok.IsEnabled = true; pw.IsEnabled = true; pw.Clear(); pw.Focus();
             Show(err, wrongText ?? Loc.T("sec.wrongPassword"));
         }
-        ok = U.TextBtn(Loc.T("common.ok"), null, Go, true);
+        ok = U.TextBtn(OkText, null, Go, true);
         sp.Children.Add(Buttons(U.TextBtn(Loc.T("common.cancel"), null, () => w.Close()), ok));
         pw.KeyDown += (s, e) => { if (e.Key == Key.Enter) Go(); };
         w.Loaded += (s, e) => pw.Focus();
@@ -100,7 +106,7 @@ public static class Dlg
             result = (cur, p1.Password);
             w.Close();
         }
-        ok = U.TextBtn(Loc.T("common.ok"), null, Go, true);
+        ok = U.TextBtn(OkText, null, Go, true);
         sp.Children.Add(Buttons(U.TextBtn(Loc.T("common.cancel"), null, () => w.Close()), ok));
         p2.KeyDown += (s, e) => { if (e.Key == Key.Enter) Go(); };
         w.Loaded += (s, e) => (cur0 ?? p1).Focus();

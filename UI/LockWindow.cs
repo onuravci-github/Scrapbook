@@ -67,7 +67,7 @@ public sealed class LockWindow : Window
         open = U.TextBtn(Loc.T("lock.open"), "lock", Go, true);
         open.HorizontalAlignment = HorizontalAlignment.Stretch; open.Margin = new Thickness(0, 16, 0, 0);
         host.Children.Add(open);
-        var forgot = new Button { Style = U.S("FlatBtn"), Content = Loc.T("lock.forgot"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5 };
+        var forgot = new Button { Style = U.S("FlatBtn"), Content = Loc.T("lock.forgot"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, FontSize = U.Sz(12.5, 13) };
         forgot.Click += (s, e) => ShowRecovery();
         if (Vault.Envelope?.Recovery != null) host.Children.Add(forgot);
         pw.KeyDown += (s, e) => { if (e.Key == Key.Enter) Go(); };
@@ -104,7 +104,7 @@ public sealed class LockWindow : Window
         go = U.TextBtn(Loc.T("lock.resetAndOpen"), "lock", Go, true);
         go.HorizontalAlignment = HorizontalAlignment.Stretch; go.Margin = new Thickness(0, 16, 0, 0);
         host.Children.Add(go);
-        var back = new Button { Style = U.S("FlatBtn"), Content = Loc.T("lock.back"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5 };
+        var back = new Button { Style = U.S("FlatBtn"), Content = Loc.T("lock.back"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, FontSize = U.Sz(12.5, 13) };
         back.Click += (s, e) => ShowPassword();
         host.Children.Add(back);
         Dispatcher.BeginInvoke(() => code.Focus(), System.Windows.Threading.DispatcherPriority.Input);

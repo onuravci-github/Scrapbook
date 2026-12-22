@@ -72,7 +72,7 @@ public sealed class VolumeBar : Drawn
     public event Action<double> Committed;    // on release
     public double Value { get => val; set { val = Math.Clamp(value, 0, 1); InvalidateVisual(); } }
 
-    public VolumeBar() { Width = 64; Height = 18; Cursor = Cursors.Hand; ToolTip = Loc.T("ui.volume"); }
+    public VolumeBar() { Width = 64; Height = U.Sz(18, 28); Cursor = Cursors.Hand; ToolTip = Loc.T("ui.volume"); }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -131,7 +131,7 @@ public sealed class AlarmToast : Window
         Grid.SetColumn(sp, 1);
         var head = new TextBlock { Text = Loc.F(repeat ? "alarmwin.headRepeat" : "alarmwin.head", when), FontSize = 12, Foreground = Pal.Br("#9A7B4F"), FontWeight = FontWeights.SemiBold };
         sp.Children.Add(head);
-        sp.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(text) ? Loc.T("alarmwin.defaultText") : text, FontFamily = U.Hand, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 90, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 2, 0, 2), LineHeight = 26 });
+        sp.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(text) ? Loc.T("alarmwin.defaultText") : text, FontFamily = U.Hand, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 90, TextTrimming = TextTrimming.WordEllipsis, Margin = new Thickness(0, 2, 0, 2), LineHeight = U.Sz(26, double.NaN) });
         sp.Children.Add(new TextBlock { Text = where, FontSize = 12, Foreground = Pal.Br("#8A8072"), TextTrimming = TextTrimming.CharacterEllipsis });
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         row.Children.Add(Btn(Loc.T("alarmwin.open"), true, () => { OpenClicked?.Invoke(); Dismiss(); }));
@@ -141,7 +141,7 @@ public sealed class AlarmToast : Window
         g.Children.Add(sp);
         paper.Children.Add(g);
 
-        var close = new Button { Content = Icons.Get("close", 13, 2, Pal.Br("#8A8072")), Width = 26, Height = 26, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Style = U.S("IconBtn"), Focusable = false };
+        var close = new Button { Content = Icons.Get("close", 13, 2, Pal.Br("#8A8072")), Width = U.Sz(26, 28), Height = U.Sz(26, 28), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), Style = U.S("IconBtn"), Focusable = false };
         close.Click += (s, e) => { DoneClicked?.Invoke(); Dismiss(); };
         paper.Children.Add(close);
 

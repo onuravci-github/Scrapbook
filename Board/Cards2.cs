@@ -932,6 +932,9 @@ public sealed class LinkCard : CardView
 public sealed class FileCard : CardView
 {
     Image icon;
+#if MAC
+    FrameworkElement drawn;
+#endif
     TextBlock name, info;
     TextBox eName;
     public override bool CanEdit => true;
@@ -953,6 +956,13 @@ public sealed class FileCard : CardView
         sp.Children.Add(thumbBox);
         var dp = new DockPanel();
         icon = new Image { Width = 40, Height = 40, Margin = new Thickness(0, 0, 12, 0) };
+#if MAC
+        // a drawn sheet until Finder's icon is there, and instead of it when macOS gives none
+        drawn = Icons.Get("file", 32, 1.6); drawn.Width = drawn.Height = 40; drawn.Margin = icon.Margin; drawn.Opacity = 0.7;
+        DockPanel.SetDock(drawn, Dock.Left);
+        dp.Children.Add(drawn);
+        icon.Visibility = Visibility.Collapsed;
+#endif
         DockPanel.SetDock(icon, Dock.Left);
         dp.Children.Add(icon);
         var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -977,12 +987,26 @@ public sealed class FileCard : CardView
         bool exists = path != null && File.Exists(path);
         var ext = Path.GetExtension(It.FileName ?? "").TrimStart('.').ToUpperInvariant();
         info.Text = (ext.Length > 0 ? ext + " · " : "") + Txt.Size(It.FileSize) + (It.Media == null ? " · " + Loc.T("card.fileLinked") : "") + (exists ? "" : " · " + Loc.T("card.fileMissing"));
+#if MAC
+        // separately: a slow icon must not hold up the preview
+        Task.Run(() => Native.FileIcon(exists ? path : It.FileName ?? ".bin")).ContinueWith(t =>
+        {
+            if (t.Result == null) return;
+            icon.Source = t.Result; icon.Visibility = Visibility.Visible; drawn.Visibility = Visibility.Collapsed;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        Task.Run(() => exists ? Native.Thumbnail(path, 400) : null).ContinueWith(t =>
+        {
+            thumb.Source = t.Result;
+            thumbBox.Visibility = t.Result != null ? Visibility.Visible : Visibility.Collapsed;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+#else
         Task.Run(() => (Native.FileIcon(exists ? path : It.FileName ?? ".bin"), exists ? Native.Thumbnail(path, 400) : null)).ContinueWith(t =>
         {
             icon.Source = t.Result.Item1;
             thumb.Source = t.Result.Item2;
             thumbBox.Visibility = t.Result.Item2 != null ? Visibility.Visible : Visibility.Collapsed;
         }, TaskScheduler.FromCurrentSynchronizationContext());
+#endif
     }
 
     public override void BeginEdit(Point? world)

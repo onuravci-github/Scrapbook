@@ -73,7 +73,7 @@ TR
   ln -s /Applications "$work/pack-$arch/Applications"
   # hdiutil sometimes answers "Resource busy" on build machines while the system looks into the new image: try again
   for try in 1 2 3 4 5 6 7 8; do
-    if hdiutil create -ov -volname "Scrapbook $version" -srcfolder "$work/pack-$arch" -format UDZO "$out/$name.dmg"; then break; fi
+    if hdiutil create -ov -volname "Scrapbook $version" -size "$(( $(du -sm "$work/pack-$arch" | cut -f1) * 5 / 4 + 60 ))m" -srcfolder "$work/pack-$arch" -format UDZO "$out/$name.dmg"; then break; fi
     if [ "$try" = 8 ]; then echo "The disk image could not be made" >&2; exit 1; fi
     sleep $((try * 3))
   done

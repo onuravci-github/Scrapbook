@@ -80,6 +80,9 @@ public sealed class Theme
         }},
     };
 
+#if MAC
+    static Theme() => MacLook.Tune(All);
+#endif
     public static Theme Current { get; private set; } = All[0];
     public static event Action Changed;
     public static Theme Find(string id) => All.FirstOrDefault(t => t.Id == id) ?? All[0];
@@ -89,6 +92,9 @@ public sealed class Theme
         Current = t;
         var res = Application.Current.Resources;
         foreach (var (k, hex) in t.C) res["C." + k] = U.B(hex);
+#if MAC   // the track of a switch that is off: seen on every surface
+        res["C.SwitchOff"] = U.B((t.Dark ? "#59" : "#73") + t.C["Sub"][1..]);
+#endif
         res["C.CoverGrad"] = Grad.Linear(new Point(0, 0), new Point(0.6, 1), false, (U.Col(t.C["Cover2"]), 0), (U.Col(t.C["Cover"]), 1));
         Pal.Reset();
         Changed?.Invoke();

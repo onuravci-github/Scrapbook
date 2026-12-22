@@ -564,7 +564,7 @@ public sealed partial class BoardView : Grid
 
     void UpdateCursor()
     {
-        Cursor = spaceDown || Tool == Tool.Hand ? Cursors.Hand : Tool is Tool.Pen or Tool.Marker or Tool.Arrow ? Cursors.Pen : Tool == Tool.Eraser ? Cursors.Cross : null;
+        Cursor = spaceDown || Tool == Tool.Hand ? U.PointingHand : Tool is Tool.Pen or Tool.Marker or Tool.Arrow ? Cursors.Pen : Tool == Tool.Eraser ? Cursors.Cross : null;
     }
 
     void OnWheel(object sender, MouseWheelEventArgs e)

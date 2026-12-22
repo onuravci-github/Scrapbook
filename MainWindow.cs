@@ -35,6 +35,9 @@ public sealed partial class MainWindow : Window, IBoardHost
         if (!double.IsNaN(Cfg.X)) { Left = Cfg.X; Top = Cfg.Y; WindowStartupLocation = WindowStartupLocation.Manual; }
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (Cfg.Max) WindowState = WindowState.Maximized;
+#if MAC
+        SetUpWindow();
+#endif
 
         sideCol = new ColumnDefinition { Width = new GridLength(Cfg.SideHidden ? 0 : Cfg.SideW) };
         previewCol = new ColumnDefinition { Width = new GridLength(0) };
@@ -224,6 +227,9 @@ public sealed partial class MainWindow : Window, IBoardHost
     {
         bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+#if MAC
+        if (MacKey(key, ctrl, e)) { e.Handled = true; return; }
+#endif
         if (lightbox.Visibility == Visibility.Visible) { LightboxKey(e); return; }
         if (ctrl && key == Key.F) { e.Handled = true; search.Focus(); search.SelectAll(); return; }
         if (ctrl && key == Key.OemBackslash || ctrl && key == Key.Oem5) { e.Handled = true; ToggleSide(); return; }
@@ -290,6 +296,9 @@ public sealed partial class MainWindow : Window, IBoardHost
         top.Child = dp;
         main.Children.Add(top);
 
+#if MAC
+        topRight.Spacing = 2;
+#endif
         sideToggle = U.IconBtn("sidebar", Loc.T("top.showSidebar"), ToggleSide);
         sideToggle.Visibility = Cfg.SideHidden ? Visibility.Visible : Visibility.Collapsed;
 

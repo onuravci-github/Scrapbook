@@ -1,3 +1,7 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 namespace Scrapbook.UI
 {
     using DispatcherTimer = Avalonia.Threading.DispatcherTimer;
@@ -9,13 +13,20 @@ namespace Scrapbook.UI
     /// Links that want a new window open in the pane. Dispose() releases the web view and its processes.
     /// It is a native view: Avalonia content can't be drawn over it. On other systems it stays empty and raises Failed.
     /// </summary>
-    public sealed class WebPane : Avalonia.Controls.Decorator, IDisposable
+    public sealed unsafe class WebPane : Avalonia.Controls.Decorator, IDisposable
     {
+        /// <summary>A page that hasn't begun to arrive after this time counts as failed (WebKit itself waits for a minute); it is still shown if it comes.</summary>
+        const int Patience = 20_000;
+
         NativeWebView web;
         readonly DispatcherTimer poll;
+        readonly Avalonia.Controls.Panel box = new();
+        Avalonia.Controls.Control message;
+        IntPtr view;
         string title;
         Uri wanted, shown;
-        bool settled = true;   // false while the page asked for with Source is on its way
+        bool settled = true;   // false while the page asked for is on its way
+        long since;
         int quiet;
 
         /// <summary>The page's title has changed (UI thread).</summary>
@@ -26,6 +37,7 @@ namespace Scrapbook.UI
         public WebPane()
         {
             poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            Child = box;
             if (!OperatingSystem.IsMacOS()) return;
             web = new NativeWebView { Background = Avalonia.Media.Brushes.White };
             web.EnvironmentRequested += (_, e) =>
@@ -36,10 +48,12 @@ namespace Scrapbook.UI
             };
             web.NewWindowRequested += (_, e) => { e.Handled = true; if (IsPage(e.Request)) web?.Navigate(e.Request); };
             web.NavigationStarted += (_, e) => { if (!IsPage(e.Request)) e.Cancel = true; };   // no other apps started by a page
-            web.NavigationCompleted += (_, _) => { settled = true; Look(); };
-            web.AdapterDestroyed += (_, _) => Released = true;
+            web.NavigationCompleted += (_, _) => { Arrived(); Look(); };
+            web.ProcessTerminated += (_, _) => Fail("the page's process ended");   // the page is blank now
+            web.AdapterCreated += (_, _) => Look();   // listen before the first page can fail
+            web.AdapterDestroyed += (_, _) => { if (view != IntPtr.Zero) panes.TryRemove(view, out _); Released = true; };
             poll.Tick += (_, _) => Look();
-            Child = web;
+            box.Children.Add(web);
         }
 
         static bool IsPage(Uri u) => u?.Scheme is "https" or "http" or "about" or "data" or "blob" or "file";
@@ -55,20 +69,31 @@ namespace Scrapbook.UI
             {
                 wanted = value; shown = null; title = null;
                 if (web == null) { Dispatcher.UIThread.Post(() => Failed?.Invoke()); return; }
-                settled = false; quiet = 0;
+                Expect();
                 web.Navigate(value);   // before the pane is on screen: remembered and opened then
                 poll.Start();
             }
         }
 
         public bool CanGoBack => web?.CanGoBack == true;
-        public void GoBack() => web?.GoBack();
+        public void GoBack() { if (!CanGoBack) return; Expect(); web.GoBack(); }
 
-        /// <summary>Title and address can change without a page load (YouTube…), and a failed load is not reported: ask the web view.</summary>
+        void Expect() { settled = false; quiet = 0; since = Environment.TickCount64; HideMessage(); }
+        void Arrived() { settled = true; HideMessage(); }
+
+        void Fail(string why)
+        {
+            if (web == null) return;
+            settled = true;
+            Store.Log("preview: the page could not be shown: " + why);   // never the address
+            Failed?.Invoke();
+        }
+
+        /// <summary>Title and address can change without a page load (YouTube…): ask the web view. Also notices a page that never comes.</summary>
         void Look()
         {
             if (web == null) return;
-            var view = (web.TryGetPlatformHandle() as Avalonia.Platform.IAppleWKWebViewPlatformHandle)?.WKWebView ?? IntPtr.Zero;
+            if (view == IntPtr.Zero) { view = (web.TryGetPlatformHandle() as Avalonia.Platform.IAppleWKWebViewPlatformHandle)?.WKWebView ?? IntPtr.Zero; if (view != IntPtr.Zero) Listen(); }
             string t = null;
             bool loading = false;
             if (view != IntPtr.Zero)
@@ -80,18 +105,97 @@ namespace Scrapbook.UI
                 if (url != IntPtr.Zero && Uri.TryCreate(ObjC.Text(ObjC.Send(url, "absoluteString")), UriKind.Absolute, out var u)) shown = u;
             }
             if (!string.IsNullOrEmpty(t) && t != title) { title = t; TitleChanged?.Invoke(t); }
-            // nothing loading any more (or no web view at all after 10 s), and the page never arrived
+            // nothing loading any more, or nothing has come for a long time
             if (settled || web == null) return;
-            quiet = loading ? 0 : quiet + 1;
-            if (quiet >= (view == IntPtr.Zero ? 25 : 4)) { settled = true; Store.Log("preview: the page did not load"); Failed?.Invoke(); }
+            quiet = loading || view == IntPtr.Zero ? 0 : quiet + 1;
+            if (quiet >= 4) Fail("it stopped loading");
+            else if (Environment.TickCount64 - since > Patience) Fail("no answer");
+        }
+
+        // ---------------------------------------------------------------- failed loads
+        // The package reports only pages that have arrived. WebKit tells its navigation delegate about the others, so the package's
+        // delegate class gets the missing methods here.
+
+        static readonly ConcurrentDictionary<IntPtr, WeakReference<WebPane>> panes = new();
+        static IntPtr taught;
+
+        [DllImport("/usr/lib/libobjc.A.dylib")] static extern IntPtr object_getClass(IntPtr o);
+        [DllImport("/usr/lib/libobjc.A.dylib")] static extern IntPtr sel_registerName([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+        [DllImport("/usr/lib/libobjc.A.dylib")] static extern byte class_addMethod(IntPtr cls, IntPtr sel, IntPtr imp, [MarshalAs(UnmanagedType.LPUTF8Str)] string types);
+
+        void Listen()
+        {
+            try
+            {
+                panes[view] = new(this);
+                using var pool = new ObjC.Pool();
+                var d = ObjC.Send(view, "navigationDelegate");
+                if (d == IntPtr.Zero) return;
+                var cls = object_getClass(d);
+                if (taught != cls)
+                {
+                    IntPtr fail = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void>)&DidFail, commit = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, void>)&DidCommit;
+                    class_addMethod(cls, sel_registerName("webView:didFailProvisionalNavigation:withError:"), fail, "v@:@@@");
+                    class_addMethod(cls, sel_registerName("webView:didFailNavigation:withError:"), fail, "v@:@@@");
+                    class_addMethod(cls, sel_registerName("webView:didCommitNavigation:"), commit, "v@:@@");
+                    taught = cls;
+                }
+                // WebKit asks a delegate only once, when it is set, which methods it has
+                ObjC.Send(view, "setNavigationDelegate:", IntPtr.Zero); ObjC.Send(view, "setNavigationDelegate:", d);
+            }
+            catch (Exception e) { Store.Log("preview: " + e.Message); }
+        }
+
+        static WebPane Of(IntPtr view) => panes.TryGetValue(view, out var r) && r.TryGetTarget(out var p) ? p : null;
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        static void DidCommit(IntPtr self, IntPtr sel, IntPtr view, IntPtr navigation)
+        {
+            try { if (Of(view) is { } p) Dispatcher.UIThread.Post(p.Arrived); } catch { }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        static void DidFail(IntPtr self, IntPtr sel, IntPtr view, IntPtr navigation, IntPtr error)
+        {
+            // nothing may be thrown into native code
+            try
+            {
+                const long Cancelled = -999;   // another page was asked for meanwhile
+                if (error != IntPtr.Zero && ObjC.Send(error, "code") == (IntPtr)Cancelled) return;
+                var why = error == IntPtr.Zero ? "unknown error" : ObjC.Text(ObjC.Send(error, "domain")) + " " + ObjC.Send(error, "code");
+                if (Of(view) is { } p) Dispatcher.UIThread.Post(() => { if (!p.settled) p.Fail(why); });
+            }
+            catch { }
+        }
+
+        // ---------------------------------------------------------------- instead of the page
+
+        /// <summary>Shows a text and a button in place of the page, until another one is opened or this one arrives after all.</summary>
+        public void ShowMessage(string head, string text, string button, Action act)
+        {
+            HideMessage();
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 320, Margin = new Thickness(24) };
+            TextBlock Line(string s, double size, string color, FontWeight? w = null) { var t = U.T(s, size, color, w); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center; return t; }
+            sp.Children.Add(Line(head, 17, "Ink", FontWeights.SemiBold));
+            var sub = Line(text, 13, "Sub"); sub.Margin = new Thickness(0, 6, 0, 16); sp.Children.Add(sub);
+            var b = U.TextBtn(button, null, act, true); b.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(b);
+            box.Children.Add(message = sp);
+            if (web != null) web.IsVisible = false;   // nothing can be drawn over a native view
+        }
+
+        void HideMessage()
+        {
+            if (message == null) return;
+            box.Children.Remove(message); message = null;
+            if (web != null) web.IsVisible = true;
         }
 
         /// <summary>Closes the page and releases the web view.</summary>
         public void Dispose()
         {
             poll.Stop();
-            web = null;
-            Child = null;   // leaving the window destroys the native view
+            web = null; message = null;
+            box.Children.Clear();   // leaving the window destroys the native view
         }
     }
 }
