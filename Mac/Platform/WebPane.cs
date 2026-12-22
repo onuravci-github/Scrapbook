@@ -191,8 +191,8 @@ namespace Scrapbook.UI
             // nothing may be thrown into native code
             try
             {
-                const long Cancelled = -999;   // another page was asked for meanwhile
-                if (error != IntPtr.Zero && ObjC.Send(error, "code") == (IntPtr)Cancelled) return;
+                const long Cancelled = -999, Interrupted = 102;   // another page was asked for meanwhile (the second one is WebKit's own code)
+                if (error != IntPtr.Zero && (ObjC.Send(error, "code") == (IntPtr)Cancelled || ObjC.Send(error, "code") == (IntPtr)Interrupted && ObjC.Text(ObjC.Send(error, "domain")) == "WebKitErrorDomain")) return;
                 var why = error == IntPtr.Zero ? "unknown error" : ObjC.Text(ObjC.Send(error, "domain")) + " " + ObjC.Send(error, "code");
                 if (Of(view) is { } p) Dispatcher.UIThread.Post(() => { if (!p.settled) p.Fail(why); });
             }
