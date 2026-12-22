@@ -415,13 +415,7 @@ namespace Scrapbook.Core
                 bool inTime = Wait(8, () => { turns++; return ask.IsCompleted; });
                 using var i = inTime ? ask.Result : null;
                 Check(inTime && (i == null || i.PixelSize.Width is >= 32 and <= 1024) && (t.ElapsedMilliseconds < 500 || turns > 20), "icon of " + Path.GetFileName(what) + " or an answer in time, without blocking", (i?.PixelSize.ToString() ?? "none") + " in " + t.ElapsedMilliseconds + " ms, " + turns + " turns of the loop");
-                if (i == null && answered)
-                {
-                    answered = false;
-                    Note("no icon: where our thread waits:");
-                    var all = TestHost.Stacks(Environment.ProcessId, 2000); int at = all.FindIndex(l => l.Contains("Finder icons"));
-                    foreach (var l in all.Skip(Math.Max(0, at)).Take(60)) Console.WriteLine("     | " + l);
-                }
+                answered &= i != null;
             }
             if (!answered)
                 Note("the same with Apple's own osascript, without our app: " + (Apple(20, "/usr/bin/osascript", "-l", "JavaScript", "-e", "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.iconForFile('/Applications').TIFFRepresentation.length") ?? "no answer in 20 s either: this Mac can't draw icons"));
@@ -603,6 +597,14 @@ namespace Scrapbook.Core
         {
             Native.TrimMemory();
             Check(true, "reduce motion", Native.ReduceMotion);
+            // the picture tests run without macOS' own keys; here is the real thing
+            var keys = Avalonia.Application.Current.PlatformSettings.HotkeyConfiguration;
+            var field = new Avalonia.Controls.TextBox { Text = "abc" };
+            TestApp.Window.Content = field;
+            void Key(Avalonia.Input.Key k) => field.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = field, Key = k, KeyModifiers = Avalonia.Input.KeyModifiers.Meta });
+            Key(Avalonia.Input.Key.A);
+            Check(keys.CommandModifiers == Avalonia.Input.KeyModifiers.Meta && field.SelectedText == "abc", "⌘A in a text field", field.SelectedText);
+            TestApp.Window.Content = null;
             Check(Throws<FileNotFoundException>(() => Native.Open(File_("missing.txt"))) && Throws<IOException>(() => Native.Open("xyzzy-nothing://a")), "open: throws when nothing can open it");
             Check(Recorder.DeviceCount is 0 or 1, "sound input present (not opened)", Recorder.DeviceCount);
         }
@@ -633,6 +635,11 @@ namespace Scrapbook.Core
             readonly TcpListener l = new(IPAddress.Loopback, 0);
             public TcpListenerOnce() => l.Start();
             public int Port => ((IPEndPoint)l.LocalEndpoint).Port;
+            public void Answer(Func<string> text) => new Thread(() =>
+            {
+                try { while (true) { using var c = l.AcceptTcpClient(); var s = c.GetStream(); s.ReadAtLeast(new byte[4096], 1, false); s.Write(Encoding.ASCII.GetBytes(text())); } }
+                catch { }   // stopped
+            }) { IsBackground = true }.Start();
             public void Dispose() => l.Stop();
         }
 
@@ -693,7 +700,23 @@ namespace Scrapbook.Core
             foreach (var bad in new[] { $"http://127.0.0.1:{free}/", "http://127.0.0.1:9/", "https://no-such-host.invalid/" })
             {
                 failed = false; var sw = Stopwatch.StartNew(); w.Source = new Uri(bad);
-                Check(Wait(25, () => failed), "web page: unreachable address raises Failed", bad + " after " + sw.ElapsedMilliseconds + " ms");
+                Check(Wait(25, () => failed), "web page: unreachable address raises Failed", bad + " after " + sw.ElapsedMilliseconds + " ms:" + w.Trace);
+            }
+            using (var l = new TcpListenerOnce())   // takes the connection and never says a word
+            {
+                failed = false; var sw = Stopwatch.StartNew(); w.Source = new Uri($"http://127.0.0.1:{l.Port}/");
+                Check(Wait(30, () => failed) && sw.ElapsedMilliseconds > 15_000, "web page: a server that never answers raises Failed", sw.ElapsedMilliseconds + " ms:" + w.Trace);
+            }
+            using (var l = new TcpListenerOnce())
+            {
+                string answer = "HTTP/1.1 500 Internal Server Error\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                l.Answer(() => answer);
+                failed = false; w.Source = new Uri($"http://127.0.0.1:{l.Port}/");
+                Check(Wait(15, () => failed), "web page: an empty answer raises Failed", w.Trace);
+                const string page = "<!doctype html><p>hello";
+                answer = $"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {page.Length}\r\nConnection: close\r\n\r\n{page}";
+                failed = false; w.Source = new Uri($"http://127.0.0.1:{l.Port}/page");
+                Check(Wait(15, () => w.Trace.Contains("page")) && !failed, "web page: a page without a title is a page", w.Trace);
             }
             bool pressed = false;
             w.ShowMessage("Head", "Text", "Button", () => pressed = true);

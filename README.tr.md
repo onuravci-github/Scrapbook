@@ -55,6 +55,22 @@ Denetim yalnız isteğin kendisini gönderir (kimlik ya da kullanım verisi yok)
 
 <img src="docs/tr-update.png" width="470" alt="Güncelleme bildirimi">
 
+## Mac'te Scrapbook
+
+- Releases sayfasından `Scrapbook-<sürüm>-Mac-arm64.dmg` (Apple Silicon: M1 ve sonrası) ya da `Scrapbook-<sürüm>-Mac-x64.dmg` (Intel)
+  dosyasını indir, aç ve Scrapbook'u Uygulamalar'a sürükle. macOS 14 veya sonrası gerekir; başka bir şey kurman gerekmez.
+- Scrapbook'un henüz ücretli Apple sertifikası yok, bu yüzden macOS ilk açılışta durdurur: **Bitti**'yi seç, sonra
+  **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. macOS güncellemeden sonra yeniden sorabilir.
+- Defter iki sistemde de aynıdır: Belgeler'deki `Scrapbook` klasörünü kopyala ya da bir yedeği geri yükle, orada devam et.
+  El yazısı tipleri her sistemin kendi tipleri olduğu için yazılar biraz farklı görünür.
+- Kısayollarda Ctrl yerine ⌘ kullanılır (⌘/ hepsini gösterir). *Kapatınca arka planda çalışsın* açıksa pencereyi kapatınca Scrapbook
+  menü çubuğunda kalır, hatırlatıcılar yine çalar.
+- Bağlantı önizlemesi macOS'in kendi WebKit'ini kullanır. Ses kaydı için macOS bir kez mikrofon izni sorar.
+  WMA ve OGG sesler Mac'te çalınamaz; dosyalar olduğu gibi durur.
+- *Bu Mac'te hatırla* ve Google oturumu Mac'inin anahtar zinciriyle korunur.
+- Defter: `~/Documents/Scrapbook` (Belgeler). Ayarlar: `~/Library/Application Support/Creaps/Scrapbook`. Önbellek ve loglar: `~/Library/Caches/Creaps.Scrapbook`.
+- Mac sürümü `Mac/` klasöründe (Avalonia, .NET 10) ve Windows sürümüyle aynı ekran dosyalarını kullanır; `Mac/package.sh` onu Mac'te paketler.
+
 ## Veriler nerede
 
 | Ne | Nerede |
@@ -105,6 +121,7 @@ Kendi istemcini oluşturmak için yukarıdaki İngilizce bölümdeki 4 adımı i
 ## Üçüncü parti bileşenler
 
 - NAudio (MIT), Emoji.Wpf (WTFPL, içinde Typography – MIT), Microsoft Edge WebView2 SDK (Microsoft BSD tarzı lisans), .NET (MIT).
+- Mac sürümünde ilk üçünün yerine: .NET çalışma ortamı, Avalonia (Avalonia.Controls.WebView ile), SkiaSharp ve HarfBuzzSharp (hepsi MIT) ile arayüzün yazı tipi Inter (SIL Open Font License 1.1).
 
 ## Lisans
 

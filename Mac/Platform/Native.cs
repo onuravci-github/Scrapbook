@@ -89,6 +89,8 @@ namespace Scrapbook.Core
             catch (Exception e) { Store.Log("thumbnail: " + e.Message); return null; }
         }
 
+        static readonly HashSet<string> told = new();
+
         internal static Bitmap QuickLook(string path, int size)
         {
             try
@@ -109,7 +111,7 @@ namespace Scrapbook.Core
                         {
                             using var p = new ObjC.Pool();
                             if (rep != IntPtr.Zero) png = Png(ObjC.Send(rep, "CGImage"));
-                            else Store.Log("Quick Look: nothing for " + Path.GetExtension(path) + ": " + ObjC.Error(error));
+                            else { lock (told) if (!told.Add(Path.GetExtension(path))) return; Store.Log("Quick Look: nothing for " + Path.GetExtension(path) + ": " + ObjC.Error(error)); }
                         }
                         finally { result.TrySetResult(png); }
                     }, block => ObjC.Send(gen, "generateBestRepresentationForRequest:completionHandler:", req, block));

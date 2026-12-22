@@ -41,7 +41,23 @@ public partial class MacApp : Application
         if (Flag("quit")) { SingleInstance.Signal(id, true); return 0; }
         if (!SingleInstance.TryBecomeFirst(id, () => Ui(() => main?.ShowFromTray()), () => Ui(() => main?.Quit()))) { SingleInstance.Signal(id, false); return 0; }
 
+        instance = id;
         int exit = Build().StartWithClassicDesktopLifetime(args.Where(a => !a.StartsWith("--")).ToArray(), ShutdownMode.OnExplicitShutdown);
+        Finish(exit);
+        return exit;
+    }
+
+    static string instance;
+    static int finishing;
+
+    /// <summary>
+    /// The end, once everything is saved: opens the app again if that was asked for, tidies up and ends the process. Not through Avalonia:
+    /// closing a window there waits without a limit for the thread that draws, and that one for the screen's next beat. On the test Mac the
+    /// main thread of the finished test program was found waiting in just that last step (macOS' "sample").
+    /// </summary>
+    internal static void Finish(int exit)
+    {
+        if (Interlocked.Exchange(ref finishing, 1) != 0) return;
         if (restart != null && Environment.ProcessPath is string exe)
         {
             var next = restart.Where(a => !a.StartsWith("--after=", StringComparison.OrdinalIgnoreCase)).Append("--after=" + Environment.ProcessId).ToArray();
@@ -55,9 +71,8 @@ public partial class MacApp : Application
         // everything is saved; tidying up must never keep the app (and with it an update or the Mac's shutdown) waiting
         Native.EndWithin(5000);
         Vault.CleanTemp();   // decrypted copies made for other programs
-        SingleInstance.Release(id);
-        if (OperatingSystem.IsMacOS()) Native.EndProcess(exit);
-        return exit;
+        SingleInstance.Release(instance);
+        Native.EndProcess(exit);
     }
 
     public static AppBuilder Build() => WithFont(AppBuilder.Configure<MacApp>().UsePlatformDetect());
@@ -98,7 +113,7 @@ public partial class MacApp : Application
         {
             Ending = true;
             try { main?.SaveForShutdown(); } catch (Exception e) { Store.Log("save on quit: " + e.Message); }
-            Native.EndWithin(15_000);
+            Native.EndWithin(6000);
         };
         // only once the message loop runs: the lock screen waits for an answer
         Avalonia.Threading.Dispatcher.UIThread.Post(Start);

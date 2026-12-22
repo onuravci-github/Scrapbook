@@ -13,7 +13,7 @@ namespace Scrapbook.UI
     /// Links that want a new window open in the pane. Dispose() releases the web view and its processes.
     /// It is a native view: Avalonia content can't be drawn over it. On other systems it stays empty and raises Failed.
     /// </summary>
-    public sealed unsafe class WebPane : Avalonia.Controls.Decorator, IDisposable
+    public sealed class WebPane : Avalonia.Controls.Decorator, IDisposable
     {
         /// <summary>A page that hasn't begun to arrive after this time counts as failed (WebKit itself waits for a minute); it is still shown if it comes.</summary>
         const int Patience = 20_000;
@@ -27,7 +27,7 @@ namespace Scrapbook.UI
         Uri wanted, shown;
         bool settled = true;   // false while the page asked for is on its way
         long since;
-        int quiet;
+        int quiet, visit;
 
         /// <summary>The page's title has changed (UI thread).</summary>
         public event Action<string> TitleChanged;
@@ -48,7 +48,7 @@ namespace Scrapbook.UI
             };
             web.NewWindowRequested += (_, e) => { e.Handled = true; if (IsPage(e.Request)) web?.Navigate(e.Request); };
             web.NavigationStarted += (_, e) => { if (!IsPage(e.Request)) e.Cancel = true; };   // no other apps started by a page
-            web.NavigationCompleted += (_, _) => { Arrived(); Look(); };
+            web.NavigationCompleted += (_, _) => { Arrived(finished: true); Look(); };
             web.ProcessTerminated += (_, _) => Fail("the page's process ended");   // the page is blank now
             web.AdapterCreated += (_, _) => Look();   // listen before the first page can fail
             web.AdapterDestroyed += (_, _) => { if (view != IntPtr.Zero) panes.TryRemove(view, out _); Released = true; };
@@ -78,13 +78,44 @@ namespace Scrapbook.UI
         public bool CanGoBack => web?.CanGoBack == true;
         public void GoBack() { if (!CanGoBack) return; Expect(); web.GoBack(); }
 
-        void Expect() { settled = false; quiet = 0; since = Environment.TickCount64; HideMessage(); }
-        void Arrived() { settled = true; HideMessage(); }
+        /// <summary>Tests: what the web view reported since the page was asked for.</summary>
+        internal string Trace { get; private set; } = "";
+
+        void Expect() { settled = false; quiet = 0; visit++; since = Environment.TickCount64; Trace = ""; HideMessage(); }
+
+        bool FromTheWeb => wanted?.Scheme is "http" or "https";
+
+        /// <summary>
+        /// A page has begun to arrive or is complete. Not every one is a page: for an address WebKit refuses (a blocked port) it can report
+        /// an arrival too, of an empty document. Taken at its word, the pane stays blank without a message.
+        /// </summary>
+        void Arrived(bool finished)
+        {
+            if (web == null) return;
+            string at = null;
+            if (view != IntPtr.Zero) using (new ObjC.Pool()) { var url = ObjC.Send(view, "URL"); if (url != IntPtr.Zero) at = ObjC.Text(ObjC.Send(url, "absoluteString")); }
+            Trace += (finished ? " complete" : " arrives") + (string.IsNullOrEmpty(at) ? " without address" : at.StartsWith("about:") ? " " + at : "");
+            if (view != IntPtr.Zero && FromTheWeb && (string.IsNullOrEmpty(at) || at.StartsWith("about:"))) { if (!settled) Fail("refused by WebKit"); return; }
+            settled = true; HideMessage();
+            if (finished && FromTheWeb) _ = LookForContent(visit);
+        }
+
+        /// <summary>Nothing at all in the document (also: a server error without a text) counts as a page that could not be opened.</summary>
+        async Task LookForContent(int page)
+        {
+            const string empty = "(()=>{const d=document.documentElement;return !d||(!document.title&&[...d.childNodes].every(n=>!n.childNodes.length&&(n.nodeName=='HEAD'||n.nodeName=='BODY')))?'empty':'page'})()";
+            string found = null;
+            try { found = await web.InvokeScript(empty); } catch { }   // a PDF or picture has no script: it is something to see
+            if (page != visit || web == null) return;
+            Trace += " " + found;
+            if (found?.Contains("empty") == true) Fail("an empty page");
+        }
 
         void Fail(string why)
         {
             if (web == null) return;
             settled = true;
+            Trace += " failed: " + why;
             Store.Log("preview: the page could not be shown: " + why);   // never the address
             Failed?.Invoke();
         }
@@ -123,7 +154,7 @@ namespace Scrapbook.UI
         [DllImport("/usr/lib/libobjc.A.dylib")] static extern IntPtr sel_registerName([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
         [DllImport("/usr/lib/libobjc.A.dylib")] static extern byte class_addMethod(IntPtr cls, IntPtr sel, IntPtr imp, [MarshalAs(UnmanagedType.LPUTF8Str)] string types);
 
-        void Listen()
+        unsafe void Listen()
         {
             try
             {
@@ -151,7 +182,7 @@ namespace Scrapbook.UI
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
         static void DidCommit(IntPtr self, IntPtr sel, IntPtr view, IntPtr navigation)
         {
-            try { if (Of(view) is { } p) Dispatcher.UIThread.Post(p.Arrived); } catch { }
+            try { if (Of(view) is { } p) Dispatcher.UIThread.Post(() => p.Arrived(finished: false)); } catch { }
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

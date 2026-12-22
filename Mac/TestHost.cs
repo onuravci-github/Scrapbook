@@ -37,7 +37,17 @@ static class TestHost
         try
         {
             Native.Tool("/usr/bin/sample", 25_000, pid.ToString(), "1", "-mayDie", "-file", file);
-            foreach (var l in File.ReadLines(file).SkipWhile(l => !l.StartsWith("Call graph")).TakeWhile(l => !l.StartsWith("Total number")).Take(most)) lines.Add(l.Length > 190 ? l[..190] : l);
+            // of every thread the name and the innermost calls: what it waits for (the full depth of .NET's calls says nothing)
+            var thread = new List<string>();
+            void Flush(int inner) { if (thread.Count > 0) { lines.Add(thread[0]); lines.AddRange(thread.Skip(Math.Max(1, thread.Count - inner))); thread.Clear(); } }
+            bool first = true;
+            foreach (var l in File.ReadLines(file).SkipWhile(l => !l.StartsWith("Call graph")).Skip(1).TakeWhile(l => !l.StartsWith("Total number")))
+            {
+                if (l.Contains(" Thread_")) { Flush(first ? 30 : 8); if (lines.Count > 0) first = false; }
+                var t = l.TrimStart(' ', '+', '!', ':', '|'); thread.Add(t.Length > 170 ? t[..170] : t);
+            }
+            Flush(8);
+            if (lines.Count > most) lines.RemoveRange(most, lines.Count - most);
             File.Delete(file);
         }
         catch (Exception e) { lines.Add("no stacks: " + e.Message); }

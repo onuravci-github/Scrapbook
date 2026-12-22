@@ -37,6 +37,10 @@ static partial class MacTests
         code = TestHost.Run(args, dir, groups.Select(g => g.name).ToArray(), self != null ? 90 : 300, from =>
         {
             MacApp.WithFont(AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })).SetupWithoutStarting();
+            // without a screen Avalonia uses the keys of Windows; on a Mac its real back end has ⌘ (checked in PlatformTests)
+            if (OperatingSystem.IsMacOS() && Application.Current.PlatformSettings.HotkeyConfiguration is var keys)
+                foreach (var list in new[] { keys.Copy, keys.Cut, keys.Paste, keys.Undo, keys.Redo, keys.SelectAll })
+                    list.AddRange(list.Where(g => g.KeyModifiers.HasFlag(KeyModifiers.Control)).Select(g => new KeyGesture(g.Key, g.KeyModifiers & ~KeyModifiers.Control | KeyModifiers.Meta)).ToList());
             Loc.Init("tr"); Theme.Apply(Theme.All[0]);
             TestHost.RunGroups(groups, from);
         });
@@ -170,7 +174,7 @@ static partial class MacTests
         void Menu(Key k, RawInputModifiers more = 0) { w.PressFromMenu(k, (KeyModifiers)(int)(cmd | more)); Pump(0.2); }
         Click(Mid(Card(Kind.List))); int cards = page.Items.Count;
         Menu(Key.D); Ok(page.Items.Count == cards + 1, "menu: ⌘D duplicates once"); Press(Key.D, cmd); Ok(page.Items.Count >= cards + 1, "the same key right after the menu"); while (page.Items.Count > cards) Press(Key.Z, cmd);
-        Menu(Key.F); Type("abc"); Menu(Key.A); Type("x"); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Any(t => t.IsFocused && t.Text == "x"), "menu: ⌘F, and ⌘A in the search field"); Press(Key.Escape); Esc();
+        Menu(Key.F); Type("abc"); Menu(Key.A); Type("x"); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Any(t => t.IsFocused && t.Text == "x"), "menu: ⌘F, and ⌘A in the search field  [" + (Keyboard.FocusedElement as Avalonia.Controls.TextBox)?.Text + "]"); Press(Key.Escape); Esc();
         Press(Key.OemComma, cmd); Ok(w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "⌘comma opens the settings"); Shot("settings-key"); Press(Key.Escape); Ok(!w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == Loc.T("settings.title")), "Esc closes them");
         Press(Key.M, cmd); Ok(w.WindowState == Avalonia.Controls.WindowState.Minimized, "⌘M minimizes"); w.ShowFromTray(); Pump(0.3);
 

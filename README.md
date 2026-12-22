@@ -55,6 +55,22 @@ The check sends only the request itself (no IDs, no usage data).
 
 <img src="docs/en-update.png" width="470" alt="Update notification">
 
+## Scrapbook on a Mac
+
+- Download `Scrapbook-<version>-Mac-arm64.dmg` (Apple Silicon: M1 and later) or `Scrapbook-<version>-Mac-x64.dmg` (Intel) from the Releases page,
+  open it and drag Scrapbook to Applications. Needs macOS 14 or later; nothing else has to be installed.
+- Scrapbook has no paid Apple certificate yet, so macOS stops it the first time: choose **Done**, then
+  **System Settings → Privacy & Security → Open Anyway**. macOS may ask again after an update.
+- The notebook is the same on both systems: copy the `Scrapbook` folder from your Documents, or restore a backup, and go on there.
+  Typefaces differ a little, because the handwriting fonts belong to each system.
+- Shortcuts use ⌘ instead of Ctrl (⌘/ shows them all). With *Keep running in background* on, closing the window leaves
+  Scrapbook in the menu bar, so reminders still ring.
+- The link preview uses the WebKit that is part of macOS. macOS asks once before Scrapbook may use the microphone for voice notes.
+  Sounds in WMA and OGG can't be played on a Mac; the files stay as they are.
+- *Remember on this Mac* and the Google sign-in are protected by your Mac's keychain.
+- Notebook: `~/Documents/Scrapbook`. Settings: `~/Library/Application Support/Creaps/Scrapbook`. Cache and logs: `~/Library/Caches/Creaps.Scrapbook`.
+- The Mac version is in `Mac/` (Avalonia, .NET 10) and uses the same screen files as the Windows one; `Mac/package.sh` builds it on a Mac.
+
 ## Where your data lives
 
 | What | Where |
@@ -113,6 +129,13 @@ UI texts are in `Localization\Strings.en.txt` and `Strings.tr.txt`.
 - [Emoji.Wpf](https://github.com/samhocevar/emoji.wpf) — WTFPL (includes Typography, MIT)
 - [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) — Microsoft BSD-style license
 - .NET — MIT License
+
+The Mac version contains, instead of the first three:
+
+- .NET runtime — MIT License
+- [Avalonia](https://github.com/AvaloniaUI/Avalonia), with Avalonia.Controls.WebView — MIT License
+- [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) — MIT License
+- [Inter](https://github.com/rsms/inter), the interface font — SIL Open Font License 1.1
 
 ## License
 

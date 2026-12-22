@@ -78,9 +78,7 @@ namespace System.Windows
             {
                 if (Scrapbook.MacApp.Ending) return;
                 Scrapbook.MacApp.Ending = true;
-                Scrapbook.Core.Native.EndWithin(15_000);   // everything is saved by now
-                // after the window that is just closing has closed
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => (a.ApplicationLifetime as A.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+                if (a.ApplicationLifetime is A.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime) Scrapbook.MacApp.Finish(0);   // everything is saved by now
             }
         }
     }
