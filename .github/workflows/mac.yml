@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 env:
-  # no Google client here: these builds simply have no Google Drive backup
+  # the tests run without the Google client; only the package gets it (repository secret, see "package")
   CREAPS_GOOGLE_OAUTH: /nonexistent/no-google-client.json
 jobs:
   test:
@@ -47,7 +47,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - run: bash Mac/package.sh "$RUNNER_TEMP/out"
+      # the app's own Google id for the Drive backup. Without the secret the package simply has no Drive backup.
+      - name: Package
+        env: { GOOGLE_CLIENT: "${{ secrets.CREAPS_GOOGLE_OAUTH_JSON }}" }
+        run: |
+          f="$RUNNER_TEMP/google-client.json"; trap 'rm -f "$f"' EXIT
+          if [ -n "$GOOGLE_CLIENT" ]; then (umask 077; printf '%s' "$GOOGLE_CLIENT" > "$f"); export CREAPS_GOOGLE_OAUTH="$f"; echo "with Drive backup"; else echo "WITHOUT Drive backup"; fi
+          unset GOOGLE_CLIENT; bash Mac/package.sh "$RUNNER_TEMP/out"
       - name: The packed app opens and stays open
         run: |
           mkdir -p ~/Applications "$RUNNER_TEMP/x" && ditto -x -k "$RUNNER_TEMP"/out/Scrapbook-*-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64).zip ~/Applications
