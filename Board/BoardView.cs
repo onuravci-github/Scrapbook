@@ -243,7 +243,7 @@ public sealed partial class BoardView : Grid
     }
 
     /// <summary>Go to a card: center it, select it, flash it.</summary>
-    public void FocusItem(string id, bool flash = true)
+    public void FocusItem(string id, bool flash = true, string[] terms = null)
     {
         var v = ViewOf(id);
         if (v == null) return;
@@ -253,7 +253,14 @@ public sealed partial class BoardView : Grid
         if (b.Width * z > ActualWidth * 0.8) z = ActualWidth * 0.8 / b.Width;
         if (b.Height * z > ActualHeight * 0.8) z = Math.Min(z, ActualHeight * 0.8 / b.Height);
         z = Math.Clamp(z, 0.15, 1.5);
-        AnimateTo(z, ActualWidth / 2 - (b.X + b.Width / 2) * z, ActualHeight / 2 - (b.Y + b.Height / 2) * z, 380);
+        if (v is NoteCard { Plain: true } t && t.It.Rot == 0 && b.Height * Math.Max(z, 0.6) > ActualHeight * 0.8)
+        {
+            // a long text is not made small to fit: its beginning, or the words searched for
+            z = Math.Clamp(Math.Min(Math.Max(Z, 0.6), ActualWidth * 0.8 / b.Width), 0.15, 1.5);
+            double top = t.TopOf(terms);
+            AnimateTo(z, ActualWidth / 2 - (b.X + b.Width / 2) * z, ActualHeight * (top > 0 ? 0.4 : 0.15) - (b.Y + top) * z, 380);
+        }
+        else AnimateTo(z, ActualWidth / 2 - (b.X + b.Width / 2) * z, ActualHeight / 2 - (b.Y + b.Height / 2) * z, 380);
         Select(new[] { v });
         if (flash) Flash(v);
     }
@@ -308,6 +315,7 @@ public sealed partial class BoardView : Grid
         if (v == null) return;
         Editing = null;
         bool ch = v.EndEdit();
+        draftTimer?.Stop();
         // empty new note → delete
         if (v.It.Kind is Kind.Note or Kind.Heading && string.IsNullOrWhiteSpace(v.It.Text) || v.It.Kind == Kind.List && v.It.Entries.Count == 0 && string.IsNullOrWhiteSpace(v.It.Title))
         {
@@ -394,6 +402,9 @@ public sealed partial class BoardView : Grid
             erased.Clear();
             EraseAt(ToWorld(sp)); StartMode(Mode.Erase); e.Handled = true; return;
         }
+
+        // nothing typed yet: the caret goes where the click was
+        if (Writing is { Fresh: true } && card is null or FrameCard) { e.Handled = true; Write(ToWorld(sp)); return; }
 
         if (card != null)
         {
@@ -637,6 +648,12 @@ public sealed partial class BoardView : Grid
                 double x0 = Math.Min(ry.Left, s0.X + d.X), x1 = Math.Max(ry.Right, s0.X + d.X + sz.Width);
                 guides.Add((new Point(x0 - 10, gyv), new Point(x1 + 10, gyv)));
             }
+            // text stays on the lines of the page
+            if (pressCard is NoteCard { Plain: true } && Ruled)
+            {
+                d.Y = Math.Round((s0.Y + d.Y) / PageText.Row) * PageText.Row - s0.Y;
+                if (gy != null) guides.RemoveAt(guides.Count - 1);
+            }
         }
         foreach (var (v, p) in dragStart)
         {
@@ -679,6 +696,13 @@ public sealed partial class BoardView : Grid
             v.UpdateLayout();
             w = v.ActualWidth; h = v.ActualHeight;
             it.H = Math.Round(h, 1);
+        }
+        else if (v is NoteCard { Plain: true })
+        {
+            // the width is chosen, the height follows the text
+            it.W = Math.Round(w, 1);
+            v.SyncPos(); v.UpdateLayout();
+            h = v.ActualHeight;
         }
         else if (v.KeepAspect != shift || v is InkCard && !shift)
         {
@@ -756,6 +780,7 @@ public sealed partial class BoardView : Grid
             var pg = new Polygon { Points = new PointCollection(cs), Stroke = acc, StrokeThickness = v == Editing ? 1 : 1.6, IsHitTestVisible = false };
             if (v.It.Locked) pg.StrokeDashArray = new DoubleCollection { 4, 3 };
             if (v == Editing) pg.Opacity = 0.5;
+            if (v == Writing) continue;   // writing on the page: no frame around it
             overlay.Children.Add(pg);
         }
         if (Sel.Count == 1 && Editing == null && !Sel[0].It.Locked && mode != Mode.DragCards && views.ContainsValue(Sel[0]))
@@ -763,9 +788,11 @@ public sealed partial class BoardView : Grid
             var v = Sel[0];
             var cs = v.Corners().Select(ToScreen).ToArray();
             // resize handle (bottom right)
-            var h = Handle(acc, Cursors.SizeNWSE, Loc.T("board.resize"));
+            // plain text: on the right edge, where it can be seen however long the text is
+            bool side = v is NoteCard { Plain: true } && v.It.Rot == 0;
+            var h = Handle(acc, side ? Cursors.SizeWE : Cursors.SizeNWSE, side ? Loc.T("board.resizeText") : Loc.T("board.resize"));
             h.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginResize(v); };
-            Place(h, cs[2]);
+            Place(h, side ? new Point(cs[1].X, Math.Clamp((Math.Max(cs[1].Y, 0) + Math.Min(cs[2].Y, ActualHeight)) / 2, cs[1].Y, cs[2].Y)) : cs[2]);
             if (v.CanRotate)
             {
                 var top = new Point((cs[0].X + cs[1].X) / 2, (cs[0].Y + cs[1].Y) / 2);
@@ -884,6 +911,7 @@ public sealed partial class BoardView : Grid
         switch (key)
         {
             case Key.N: AddAtCenter(Kind.Note); e.Handled = true; break;
+            case Key.W: Write(); e.Handled = true; break;
             case Key.L: AddAtCenter(Kind.List); e.Handled = true; break;
             case Key.T: AddAtCenter(Kind.Heading); e.Handled = true; break;
             case Key.P: SetTool(Tool == Tool.Pen ? Tool.Select : Tool.Pen); e.Handled = true; break;
@@ -923,10 +951,11 @@ public sealed partial class BoardView : Grid
         if (layerTimer?.IsEnabled == true) { layerTimer.Stop(); Commit(); }
     }
 
-    public void Undo() { EndEdit(); FlushPending(); var items = Host?.Hist.Undo(Page); if (items != null) ApplyItems(items); }
-    public void Redo() { EndEdit(); FlushPending(); var items = Host?.Hist.Redo(Page); if (items != null) ApplyItems(items); }
-    public bool CanUndo => Host?.Hist.CanUndo(Page) == true;
-    public bool CanRedo => Host?.Hist.CanRedo(Page) == true;
+    // while writing, first the text's own steps
+    public void Undo() { if (Writing is { CanUndoText: true } w) { w.UndoText(); return; } EndEdit(); FlushPending(); var items = Host?.Hist.Undo(Page); if (items != null) ApplyItems(items); }
+    public void Redo() { if (Writing is { CanRedoText: true } w) { w.RedoText(); return; } EndEdit(); FlushPending(); var items = Host?.Hist.Redo(Page); if (items != null) ApplyItems(items); }
+    public bool CanUndo => Writing?.CanUndoText == true || Host?.Hist.CanUndo(Page) == true;
+    public bool CanRedo => Writing?.CanRedoText == true || Host?.Hist.CanRedo(Page) == true;
 
     void ApplyItems(List<Item> items)
     {

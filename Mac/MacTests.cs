@@ -16,6 +16,7 @@ namespace Scrapbook;
 /// Self-tests of the Mac version (built only with -p:SelfTest=true, never into a release); they run on Windows (preview) and on a real Mac.
 ///   --selftest=folder      notebook format, encryption, backups, rich text, macOS calls: everything without a window
 ///   --shots=folder         opens every screen with a sample notebook, uses it with mouse and keys, and saves pictures (--lang=en|tr)
+///   --only=writing         only the groups whose names start like this
 /// CREAPS_DATA_DIR must point to a sandbox folder.
 /// </summary>
 static partial class MacTests
@@ -33,7 +34,8 @@ static partial class MacTests
         var dir = Path.GetFullPath(self ?? shots);
         Directory.CreateDirectory(dir);
         TestMode.Active = true; Settings.ReadOnly = true;
-        var groups = self != null ? SelfTests(dir) : [("pictures of every screen", () => Shots(dir, V("lang") ?? "en"))];
+        var groups = self != null ? SelfTests(dir) : [("pictures of every screen", () => Shots(dir, V("lang") ?? "en")), ("writing on the page", () => Writing(dir, V("lang") ?? "en")), ("long texts", () => LongTexts(dir))];
+        if (V("only") is string only) groups = groups.Where(g => g.name.StartsWith(only)).ToArray();
         code = TestHost.Run(args, dir, groups.Select(g => g.name).ToArray(), self != null ? 90 : 300, from =>
         {
             MacApp.WithFont(AppBuilder.Configure<MacApp>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })).SetupWithoutStarting();

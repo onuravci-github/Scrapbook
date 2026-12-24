@@ -13,6 +13,7 @@ reminders from the tray — all stored locally in a single folder you own.
 ## Features
 
 - **Infinite canvas:** notes, checklists, headings, photos (polaroid, tape, plain), voice notes, videos, files, link cards with previews, freehand drawing and arrows, areas that group cards.
+- **Writing on the page:** press W (or the first button) and write line by line, straight on the ruled lines, without a card; with headings, lists, colors and as many pages of text as you like.
 - **Sections and pages** in a leather-cover sidebar; drag to reorder, move pages between sections.
 - **Daily diary** with a calendar and a mood for every day.
 - **Reminders** (once, daily, weekdays, weekly, monthly) that ring from the tray even when the window is closed.

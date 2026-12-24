@@ -808,6 +808,9 @@ public sealed partial class BoardView
                 mi.MouseLeave += (s, e) => HideGhost();
             }
             cm.Closed += (s, e) => HideGhost();
+            var wr = M(Loc.T("ctx.write"), "write", () => Write(w), "W");
+            wr.MouseEnter += (s, e) => ShowGhost(Kind.Note, PlannedText(w));
+            wr.MouseLeave += (s, e) => HideGhost();
             Add(Loc.T("kind.note"), "sticky", Kind.Note, "N");
             Add(Loc.T("kind.list"), "list", Kind.List, "L");
             Add(Loc.T("ctx.heading"), "heading", Kind.Heading, "T");
@@ -878,6 +881,12 @@ public sealed partial class BoardView
             fill = Brushes.Transparent;
             inner = new TextBlock { Text = Loc.T("kind.heading"), FontFamily = U.Hand, FontSize = 36 * U.HandK, Foreground = acc, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             gw = 190; gh = 64;
+        }
+        else if (it.IsText)
+        {
+            // the lines that will be written on
+            fill = Brushes.Transparent; gh = PageText.Row * 3;
+            inner = new TextBlock { Text = name, FontSize = PageText.Size, Foreground = acc, Margin = new Thickness(5, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         }
         else if (k == Kind.Frame)
         {

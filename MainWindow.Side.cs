@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         search.KeyDown += (s, e) =>
         {
             if (e.Key == Key.Escape) { search.Text = ""; Keyboard.Focus(Board); e.Handled = true; }
-            if (e.Key == Key.Enter && lastResults.Count > 0) { var r = lastResults[0]; Navigate(r.page, r.item?.Id); e.Handled = true; }
+            if (e.Key == Key.Enter && lastResults.Count > 0) { var r = lastResults[0]; Navigate(r.page, r.item?.Id, Txt.Terms(search.Text)); e.Handled = true; }
         };
         DockPanel.SetDock(sg, Dock.Top);
         dp.Children.Add(sg);
@@ -600,7 +600,7 @@ public sealed partial class MainWindow
         }
     }
 
-    static string KindIcon(Kind k) => k switch
+    static string KindIcon(Item it) => it.IsText ? "write" : it.Kind switch
     {
         Kind.Note => "sticky", Kind.List => "list", Kind.Image => "image", Kind.Audio => "mic", Kind.Link => "link", Kind.File => "file",
         Kind.Video => "video", Kind.Heading => "heading", Kind.Frame => "frame", Kind.Ink => "pen", Kind.Shape => "shapes", Kind.Sticker => "sticker", _ => "note"
@@ -610,7 +610,7 @@ public sealed partial class MainWindow
     {
         var sp = new StackPanel();
         var top = new DockPanel();
-        var icon = Icons.Get(it == null ? "page" : KindIcon(it.Kind), 15, 1.9, it == null ? null : Pal.Accent(it.Color is "paper" or "dark" or "gray" ? "blue" : it.Color));
+        var icon = Icons.Get(it == null ? "page" : KindIcon(it), 15, 1.9, it == null ? null : Pal.Accent(it.Color is "paper" or "dark" or "gray" ? "blue" : it.Color));
         ((FrameworkElement)icon).Margin = new Thickness(0, 1, 8, 0);
         ((FrameworkElement)icon).VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(icon, Dock.Left);
@@ -637,7 +637,7 @@ public sealed partial class MainWindow
         meta.SetResourceReference(TextBlock.ForegroundProperty, "C.CoverSub");
         sp.Children.Add(meta);
         var b = new Button { Style = U.S("RowBtn"), Content = sp, Padding = new Thickness(8, 7, 8, 7) };
-        b.Click += (o, e) => Navigate(p, it?.Id);
+        b.Click += (o, e) => Navigate(p, it?.Id, terms);
         return b;
     }
 
@@ -668,7 +668,7 @@ public sealed partial class MainWindow
             rest.Width = rest.Height = 28;
             DockPanel.SetDock(rest, Dock.Right);
             dp.Children.Add(rest);
-            var ic = Icons.Get(KindIcon(t.Item.Kind), 15);
+            var ic = Icons.Get(KindIcon(t.Item), 15);
             ((FrameworkElement)ic).Margin = new Thickness(0, 0, 8, 0);
             DockPanel.SetDock(ic, Dock.Left);
             dp.Children.Add(ic);

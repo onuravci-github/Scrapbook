@@ -142,7 +142,7 @@ public sealed class Item
     public string Favicon { get; set; }
     public string Font { get; set; }           // "hand" = handwriting
     public double FontSize { get; set; }
-    public string Style { get; set; }          // image: polaroid | plain | round ; shape: rect | round | ellipse | ...; sticker: emoji | creaps sticker id
+    public string Style { get; set; }          // image: polaroid | plain | round ; note: null | text (written on the page, no card) ; shape: rect | round | ellipse | ...; sticker: emoji | creaps sticker id
     public bool? Filled { get; set; }          // shape: filled (true) or outline only
     public double? Stroke { get; set; }        // shape: outline width
     public bool Tape { get; set; }
@@ -153,6 +153,10 @@ public sealed class Item
     public string Repeat { get; set; }         // null | daily | weekdays | weekly | monthly
     public bool RemindDone { get; set; }       // one-time reminder has fired
 
+    /// <summary>Style of a note that is written straight on the page (see PageText).</summary>
+    public const string TextStyle = "text";
+    /// <summary>Plain text on the page: a note without a card.</summary>
+    [JsonIgnore] public bool IsText => Kind == Kind.Note && Style == TextStyle;
     [JsonIgnore] public bool IsMediaKind => Kind is Kind.Image or Kind.Audio or Kind.File or Kind.Video;
 
     public Item Clone(bool newId)
@@ -175,7 +179,7 @@ public sealed class Item
 
     public string KindName => Kind switch
     {
-        Kind.Note => Loc.T("kind.note"), Kind.List => Loc.T("kind.list"), Kind.Image => Loc.T("kind.image"), Kind.Audio => Loc.T("kind.audio"),
+        Kind.Note => Loc.T(IsText ? "kind.text" : "kind.note"), Kind.List => Loc.T("kind.list"), Kind.Image => Loc.T("kind.image"), Kind.Audio => Loc.T("kind.audio"),
         Kind.Link => Loc.T("kind.link"), Kind.File => Loc.T("kind.file"), Kind.Video => Loc.T("kind.video"), Kind.Heading => Loc.T("kind.heading"),
         Kind.Frame => Loc.T("kind.frame"), Kind.Ink => Loc.T("kind.ink"), Kind.Shape => Loc.T("kind.shape"), Kind.Sticker => Loc.T("kind.sticker"), _ => Loc.T("kind.card")
     };

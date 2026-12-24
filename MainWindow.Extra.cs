@@ -717,7 +717,7 @@ public sealed partial class MainWindow
         g.ColumnDefinitions.Add(new ColumnDefinition());
         var rows = new (string k, string v)[]
         {
-            (Loc.T("help.key.dblClick"), Loc.T("help.newNote")), ("N / L / T", Loc.T("help.noteListHeading")), (Loc.T("help.key.clickEnter"), Loc.T("help.edit")), ("Esc", Loc.T("help.endEdit")),
+            (Loc.T("help.key.dblClick"), Loc.T("help.newNote")), ("W", Loc.T("help.write")), ("N / L / T", Loc.T("help.noteListHeading")), (Loc.T("help.key.clickEnter"), Loc.T("help.edit")), ("Esc", Loc.T("help.endEdit")),
             (Loc.T("help.key.dragDrop"), Loc.T("help.dropTypes")), ("Ctrl+V", Loc.T("help.paste")), (DeleteKey, Loc.T("help.toTrash")), (UndoKeys, Loc.T("help.undoRedo")),
             ("Ctrl+D", Loc.T("help.duplicate")), ("Ctrl+B", Loc.T("help.star")), ("1 – 5, 0", Loc.T("help.rate")), ("Ctrl+G", Loc.T("help.group")),
             (Loc.T("help.key.wheel"), Loc.T("help.scroll")), (Loc.T("help.key.ctrlWheel"), Loc.T("help.zoom")), (Loc.T("help.key.spaceDrag"), Loc.T("help.scroll")), (Loc.T("help.key.rightDrag"), Loc.T("help.scroll")),

@@ -13,6 +13,7 @@ günlük tut, hatırlatıcılar tepsiden çalsın. Her şey senin bilgisayarınd
 ## Özellikler
 
 - **Sonsuz tuval:** not, yapılacaklar listesi, başlık, fotoğraf (polaroid, bantlı, düz), ses kaydı, video, dosya, önizlemeli bağlantı kartı, serbest çizim ve ok, kartları toplayan bölgeler.
+- **Sayfaya yazma:** W'ye (ya da ilk düğmeye) bas, kart olmadan doğrudan çizgilerin üstüne satır satır yaz; başlık, liste, renk ve istediğin kadar uzun metin.
 - Deri kapaklı kenar çubuğunda **bölümler ve sayfalar**; sürükleyerek sırala, sayfaları bölümler arasında taşı.
 - Takvimli, her güne ruh hâli eklenebilen **günlük**.
 - Pencere kapalıyken bile tepsiden çalan **hatırlatıcılar** (bir kez, her gün, hafta içi, her hafta, her ay).

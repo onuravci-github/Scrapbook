@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window, IBoardHost
 
         Board.Host = this;
         Board.SelectionChanged += () => UpdateTop();
+        Board.UpdateUndo += () => { undoBtn.IsEnabled = Board.CanUndo; redoBtn.IsEnabled = Board.CanRedo; };
         Board.SetMap(Cfg.ShowMap);
         BackdropView.Motion = Cfg.Motion;
 
@@ -153,7 +154,7 @@ public sealed partial class MainWindow : Window, IBoardHost
     }
 
     // =============================================================== navigation
-    public void Navigate(Page p, string focusItem = null)
+    public void Navigate(Page p, string focusItem = null, string[] terms = null)
     {
         if (p == null) return;
         if (Cur != p)
@@ -166,7 +167,7 @@ public sealed partial class MainWindow : Window, IBoardHost
         }
         UpdateTop();
         RebuildSide();
-        if (focusItem != null) Dispatcher.BeginInvoke(() => Board.FocusItem(focusItem), System.Windows.Threading.DispatcherPriority.Loaded);
+        if (focusItem != null) Dispatcher.BeginInvoke(() => Board.FocusItem(focusItem, true, terms), System.Windows.Threading.DispatcherPriority.Loaded);
         Keyboard.Focus(Board);
     }
 

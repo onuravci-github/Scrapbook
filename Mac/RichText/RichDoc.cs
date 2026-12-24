@@ -361,6 +361,9 @@ namespace Scrapbook.Rich
             pinInk = root["Foreground"] is string f && Tint(f) is Color c && ink != null && c != ink;
         }
 
+        /// <summary>Text written on the page takes size, ink and font from its item, never from the values it was saved with (NoteCard.Follow on Windows).</summary>
+        public void FollowItem() => root = root.With("FontFamily", null).With("FontSize", null).With("Foreground", null);
+
         /// <summary>The card's font changed after loading: the saved name no longer says anything.</summary>
         public void ForgetFamily() => root = root.With("FontFamily", null);
 

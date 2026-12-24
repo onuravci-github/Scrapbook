@@ -59,6 +59,7 @@ public static class Mouse
     internal static PointerPressedEventArgs LastPress;
     static MouseButton pressed;
 
+    public static MouseButtonState LeftButton => Last is { } e && e.Properties.IsLeftButtonPressed ? MouseButtonState.Pressed : MouseButtonState.Released;
     public static object Captured => Last?.Pointer.Captured;
     public static Point GetPosition(Avalonia.Visual to) => Last == null ? default : Last.GetPosition(to);
 

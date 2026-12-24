@@ -26,6 +26,7 @@ default.ideas=Ideas
 default.scribbles=Scribbles
 # ---- card kinds
 kind.note=Note
+kind.text=Text
 kind.list=List
 kind.image=Image
 kind.audio=Audio
@@ -166,6 +167,7 @@ help.key.noteMarkdown=In a note “- ”, “1. ”, “# ”
 help.key.listEnter=In a list Enter / Ctrl+Enter
 help.key.altArrows=Alt+↑/↓ (in a list)
 help.newNote=New note
+help.write=Write on the page
 help.noteListHeading=Note / list / heading
 help.edit=Edit
 help.endEdit=Finish editing
@@ -238,6 +240,7 @@ trash.restored=Restored
 # ==== B
 # ---- board: canvas, zoom, handles, file dialogs, toasts
 board.resize=Resize (Shift: free aspect ratio)
+board.resizeText=Drag to set the line width
 board.rotate=Rotate (Shift: 15°)
 board.zoom100=100% (Ctrl+1)
 board.zoomOut=Zoom out (Ctrl -)
@@ -258,6 +261,7 @@ board.copiedMany={0} cards copied
 # ---- dock (left toolbar)
 dock.select=Select (V)
 dock.pan=Pan (H, or Space + drag)
+dock.write=Write on the page (W)
 dock.note=Note (N, or double-click an empty spot)
 dock.list=List (L)
 dock.heading=Heading / label (T)
@@ -305,6 +309,7 @@ ctx.lock=Lock
 ctx.unlock=Unlock
 ctx.delete=Delete
 ctx.heading=Heading / label
+ctx.write=Write here
 ctx.image=Image…
 ctx.link=Link…
 ctx.file=File…

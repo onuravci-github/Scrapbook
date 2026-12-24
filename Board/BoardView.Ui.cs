@@ -19,19 +19,12 @@ public sealed partial class BoardView
     void BuildUi()
     {
         // ---- left toolbar
-#if MAC   // a second column when the window is too low for one
+        // a second column when the window is too low for one
         dockPanel = new WrapPanel { Orientation = Orientation.Vertical };
         SizeChanged += (s, e) => dockPanel.MaxHeight = Math.Max(120, ActualHeight - 28);
-#else
-        dockPanel = new StackPanel();
-#endif
-#if MAC   // colours and widths of the pen in a column of their own: in one column the bar is taller than a MacBook's window
+        // colours and widths of the pen in a column of their own: in one column the bar is taller than a laptop's window
         inkPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
         dock = Floating(new StackPanel { Orientation = Orientation.Horizontal, Children = { dockPanel, inkPanel } }, 6);
-#else
-        inkPanel = dockPanel;
-        dock = Floating(dockPanel, 6);
-#endif
         dock.HorizontalAlignment = HorizontalAlignment.Left;
         dock.VerticalAlignment = VerticalAlignment.Center;
         ui.Children.Add(dock);
@@ -161,6 +154,11 @@ public sealed partial class BoardView
         dockPanel.Children.Add(T("cursor", Loc.T("dock.select"), Tool.Select));
         dockPanel.Children.Add(T("hand", Loc.T("dock.pan"), Tool.Hand));
         dockPanel.Children.Add(HSep());
+        var wr = U.IconBtn("write", Loc.T("dock.write"), () => Write(), 19);
+        wr.Width = wr.Height = 38;
+        wr.MouseEnter += (s, e) => { if (Page != null) ShowGhost(Kind.Note, PlannedText(null)); };
+        wr.MouseLeave += (s, e) => HideGhost();
+        dockPanel.Children.Add(wr);
         dockPanel.Children.Add(A("sticky", Loc.T("dock.note"), Kind.Note));
         dockPanel.Children.Add(A("list", Loc.T("dock.list"), Kind.List));
         dockPanel.Children.Add(A("heading", Loc.T("dock.heading"), Kind.Heading));
@@ -184,14 +182,9 @@ public sealed partial class BoardView
         dockPanel.Children.Add(T("marker", Loc.T("ink.marker"), Tool.Marker));
         dockPanel.Children.Add(T("arrow", Loc.T("ink.arrow"), Tool.Arrow));
         dockPanel.Children.Add(T("eraser", Loc.T("ink.eraser"), Tool.Eraser));
-#if MAC
-        inkPanel.IsVisible = Tool is Tool.Pen or Tool.Marker or Tool.Arrow;
-#endif
+        inkPanel.Visibility = Tool is Tool.Pen or Tool.Marker or Tool.Arrow ? Visibility.Visible : Visibility.Collapsed;
         if (Tool is Tool.Pen or Tool.Marker or Tool.Arrow)
         {
-#if !MAC
-            dockPanel.Children.Add(HSep());
-#endif
             var def = Page == null ? "#2B2B2B" : Look.Backdrop(Page).DefaultInk;
             foreach (var c in new string[] { null }.Concat(Pal.Inks.Where(x => x != def && !(x == "#F4F1EA" && def == "#F4F1EA"))).Take(8))
             {
@@ -234,10 +227,10 @@ public sealed partial class BoardView
         var shapes = Sel.OfType<ShapeCard>().ToList();
         bool colorable = Sel.All(v => v.It.Kind is not (Kind.Image or Kind.Video or Kind.Sticker)) && shapes.Count < Sel.Count;
         if (shapes.Count == Sel.Count) ShapeBar(Add, shapes);
-        if (colorable)
+        if (colorable && Writing == null)
         {
             var cur = Sel[0].It.Color;
-            var sw = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Pal.Fill(cur), BorderBrush = Pal.Accent(cur), BorderThickness = new Thickness(2) };
+            var sw = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = one is NoteCard { Plain: true } pt ? pt.Editor.Foreground : Pal.Fill(cur), BorderBrush = Pal.Accent(cur), BorderThickness = new Thickness(2) };
             var cb = new Button { Style = U.S("IconBtn"), Content = sw, ToolTip = Loc.T("bar.color"), Focusable = false };
             cb.Click += (s, e) => ColorPopup(cb);
             Add(cb);
@@ -259,10 +252,11 @@ public sealed partial class BoardView
                 hl.Click += (s, e) => TextColorPopup(hl, nc, true);
                 Add(hl);
                 Add(FontSizeStepper(nc));
-                Add(U.Sep());
+                if (!nc.Plain) Add(U.Sep());
             }
             if (!nc.Editing) Add(CardSizeStepper(nc, nc.It.Font == "hand" ? 18 : 15));
             Add(U.IconToggle("pen", Loc.T("bar.handwriting"), nc.It.Font == "hand", on => { nc.It.Font = on ? "hand" : null; nc.Refresh(); Commit(); }, U.Sz(17, 18)));
+            if (nc == Writing) { PositionBar(false); return; }   // writing on the page: only what belongs to the text
         }
         if (one is HeadingCard)
         {
@@ -395,7 +389,7 @@ public sealed partial class BoardView
         bar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var bs = new Size(Math.Max(0, bar.DesiredSize.Width - bar.Margin.Left - bar.Margin.Right), Math.Max(0, bar.DesiredSize.Height - bar.Margin.Top - bar.Margin.Bottom));
         double x = r.X + r.Width / 2 - bs.Width / 2;
-        double y = r.Y - bs.Height - 34;
+        double y = r.Y - bs.Height - (Writing != null ? 12 : 34);   // no rotate knob above the text while writing
         if (y < 8) y = r.Bottom + 34;
         if (y + bs.Height > ActualHeight - 8) y = Math.Max(8, Math.Min(r.Y + 8, ActualHeight - bs.Height - 70));
         x = Math.Clamp(x, 8, Math.Max(8, ActualWidth - bs.Width - 8));
@@ -549,7 +543,7 @@ public sealed class Minimap : Drawn
         foreach (var v in b.Cards)
         {
             var r = v.Bounds();
-            var col = v.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : v.It.Kind == Kind.Shape ? new SolidColorBrush(Shapes.ColorOf(v.It)) : v.It.Kind == Kind.Sticker ? Pal.Br("#F2E6CF") : v.It.Kind == Kind.Frame ? new SolidColorBrush(Color.FromArgb(60, U.Col(Pal.Get(v.It.Color).Accent).R, U.Col(Pal.Get(v.It.Color).Accent).G, U.Col(Pal.Get(v.It.Color).Accent).B)) : Pal.Fill(v.It.Color);
+            var col = v.It.Kind is Kind.Image or Kind.Video ? Pal.Br("#9AA3B2") : v.It.Kind == Kind.Shape ? new SolidColorBrush(Shapes.ColorOf(v.It)) : v.It.Kind == Kind.Sticker ? Pal.Br("#F2E6CF") : v.It.Kind == Kind.Frame ? new SolidColorBrush(Color.FromArgb(60, U.Col(Pal.Get(v.It.Color).Accent).R, U.Col(Pal.Get(v.It.Color).Accent).G, U.Col(Pal.Get(v.It.Color).Accent).B)) : v.It.IsText ? Pal.Br(b.IsDarkBg ? "#55F4F1EA" : "#55808080") : Pal.Fill(v.It.Color);
             dc.DrawRoundedRectangle(col, null, new Rect(r.X * k + ox, r.Y * k + oy, Math.Max(2, r.Width * k), Math.Max(2, r.Height * k)), 1.5, 1.5);
         }
         var acc = (Brush)Application.Current.Resources["C.Accent"];

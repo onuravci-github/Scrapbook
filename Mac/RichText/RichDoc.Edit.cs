@@ -88,6 +88,12 @@ namespace Scrapbook.Rich
             Outdent(i, i); return pos;
         }
 
+        /// <summary>Is the paragraph a heading ("# "), and the position at its end?</summary>
+        public bool AtHeadingEnd(int pos) { var (i, at) = Locate(pos); return at == Paras[i].Length && Paras[i].Raw == null && Paras[i].Node.Has("FontSize"); }
+
+        /// <summary>Enter at the end of a heading: the next line has the normal size again.</summary>
+        public int EnterAfterHeading(int pos) { pos = Enter(pos, new RichRun("")); int i = Locate(pos).para; Paras[i] = Paras[i].With(Paras[i].Node.With("FontSize", null).With("FontWeight", null)).With([new RichRun("")]); return pos; }
+
         int Split(int pos, RichRun style)
         {
             var (i, at) = Locate(pos); var p = Paras[i]; RichPara first = p, second;

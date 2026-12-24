@@ -38,6 +38,11 @@ namespace Scrapbook.Rich
         static readonly Thickness BlockMargin = new(0, 0, 0, 5);
         static readonly bool Mac = OperatingSystem.IsMacOS();
 
+        /// <summary>Text on the lines of a page: every line is as high as one row, large letters take two or three. 0 = lines as high as their letters (notes).</summary>
+        public double Row;
+        // the letters stand just above the ruled line, whatever font and size
+        double Drop(TextLine t) => Row > 0 ? t.Height - Scrapbook.Board.PageText.Above - t.Baseline : 0;
+
         /// <summary>The user changed the text or its formatting.</summary>
         public event Action TextChanged;
         /// <summary>The caret or the selection moved (also when only the formatting for the next character changed).</summary>
@@ -74,6 +79,7 @@ namespace Scrapbook.Rich
             loadedRich = string.IsNullOrEmpty(rich) ? null : rich; loadedText = text ?? ""; LoadError = null;
             try { doc = loadedRich == null ? RichDoc.FromPlain(loadedText) : RichDoc.Parse(loadedRich); }
             catch (Exception e) when (e is System.Xml.XmlException or FormatException or ArgumentException or InvalidOperationException) { LoadError = e.Message; doc = RichDoc.FromPlain(loadedText); }
+            if (Row > 0) doc.FollowItem();
             doc.Bind(FontSize, Ink, true); loaded = doc.Save(); undo.Clear(); redo.Clear(); typing = 0; preedit = ""; anchor = caret = 0; pending = null; goalX = double.NaN; lineEnd = false;
             Relayout(); ime.TextChanged();
         }
@@ -128,7 +134,7 @@ namespace Scrapbook.Rich
                 var p = doc.Paras[i];
                 if (i == composing || !old.Remove(p, out var l)) l = Build(p, i == composing ? doc.Locate(caret).at : -1);
                 if (i != composing) cache[p] = l;
-                if (i > 0) y += Gap(doc.Paras[i - 1], p);
+                if (i > 0 && Row == 0) y += Gap(doc.Paras[i - 1], p);
                 l.Y = y; l.Marks = marks[i]; lines[i] = l; y += l.Text.Height;
             }
             foreach (var l in old.Values) l.Text.Dispose();
@@ -167,7 +173,8 @@ namespace Scrapbook.Rich
             }
             if (composeAt < 0) Text(0, p.Length);
             else { Text(0, composeAt); parts.Add(new TextCharacters(preedit, Props(doc.Look(p, pending ?? doc.StyleAt(caret)) with { Underline = true }))); Text(composeAt, p.Length); }
-            var para = new ParaProps(style, align, rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, RichDoc.Size(p.Node["TextIndent"]) is > 0 and var ind ? ind : 0);
+            var para = new ParaProps(style, align, rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, RichDoc.Size(p.Node["TextIndent"]) is > 0 and var ind ? ind : 0,
+                Row > 0 ? Row * Scrapbook.Board.PageText.Rows(p.Runs.Where(r => r.Raw == null && r.Text.Length > 0).Select(r => doc.Look(p, r).Size).DefaultIfEmpty(style.FontRenderingEmSize).Max()) : double.NaN);
             for (int pass = 0; ; pass++) { var t = new TextLayout(new Source(parts), para, null, w); if (tabs.Count == 0 || pass == 4 || !FitTabs(t, parts, stop)) return new Line(t, x); t.Dispose(); }
         }
 
@@ -215,11 +222,11 @@ namespace Scrapbook.Rich
             }
         }
 
-        sealed class ParaProps(TextRunProperties style, TextAlignment align, FlowDirection flow, double indent) : TextParagraphProperties
+        sealed class ParaProps(TextRunProperties style, TextAlignment align, FlowDirection flow, double indent, double lineHeight) : TextParagraphProperties
         {
             public override FlowDirection FlowDirection => flow;
             public override TextAlignment TextAlignment => align;
-            public override double LineHeight => double.NaN;
+            public override double LineHeight => lineHeight;
             public override bool FirstLineInParagraph => true;
             public override TextRunProperties DefaultTextRunProperties => style;
             public override TextWrapping TextWrapping => TextWrapping.Wrap;
@@ -264,7 +271,13 @@ namespace Scrapbook.Rich
             c.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));   // clicks beside the text count too
             var (a, b) = Selection;
             if (a < b) using (c.PushOpacity(0.4)) foreach (var r in SelectionRects(a, b)) c.FillRectangle(SelectionBrush ?? Brushes.DodgerBlue, r);
-            for (int i = 0; i < lines.Length; i++) { var l = lines[i]; foreach (var m in l.Marks) DrawMarker(c, doc.Paras[i], l, m); l.Text.Draw(c, new Point(l.X, l.Y)); }
+            if (Row == 0) for (int i = 0; i < lines.Length; i++) { var l = lines[i]; foreach (var m in l.Marks) DrawMarker(c, doc.Paras[i], l, m); l.Text.Draw(c, new Point(l.X, l.Y)); }
+            else for (int i = 0; i < lines.Length; i++)
+            {
+                var l = lines[i]; double y = l.Y;
+                foreach (var m in l.Marks) DrawMarker(c, doc.Paras[i], l, m);
+                foreach (var t in l.Text.TextLines) { t.Draw(c, new Point(l.X + t.Start, y + Drop(t))); y += t.Height; }
+            }
             if (caretOn) c.FillRectangle(CaretBrush ?? Foreground ?? Brushes.Black, CaretRect);
         }
 
@@ -288,7 +301,7 @@ namespace Scrapbook.Rich
         void DrawMarker(DrawingContext c, RichPara p, Line l, RichDoc.Marker m)
         {
             if (m.Style == "None") return;
-            var look = doc.LookOfItem(p, m.Depth); var props = Props(look); double s = look.Size, x = SideInset + Left(p.Path.Take(m.Depth + 1)) - s * 0.67, y = l.Y + l.Text.Baseline; var ink = props.ForegroundBrush;
+            var look = doc.LookOfItem(p, m.Depth); var props = Props(look); double s = look.Size, x = SideInset + Left(p.Path.Take(m.Depth + 1)) - s * 0.67, y = l.Y + l.Text.Baseline + Drop(l.Text.TextLines[0]); var ink = props.ForegroundBrush;
             void Box(double size, bool fill) { var r = new Rect(x - size, y - s * 0.34 - size / 2, size, size); if (fill) c.FillRectangle(ink, r); else c.DrawRectangle(null, new Pen(ink, s * 0.07), r); }
             switch (m.Style)
             {
@@ -313,9 +326,20 @@ namespace Scrapbook.Rich
                 var l = lines[i]; var (t, y) = LineAt(l, at, lineEnd && preedit.Length == 0);
                 // as tall as the text it stands in, not as the whole line
                 var (up, down) = Metrics(doc.Look(doc.Paras[i], pending ?? doc.StyleAt(caret)));
-                return new Rect(Math.Max(0, l.X + t.GetDistanceFromCharacterHit(new CharacterHit(at)) - 0.5), l.Y + y + t.Baseline - up, 1.2, up + down);
+                return new Rect(Math.Max(0, l.X + t.GetDistanceFromCharacterHit(new CharacterHit(at)) - 0.5), l.Y + y + t.Baseline + Drop(t) - up, 1.2, up + down);
             }
         }
+
+        /// <summary>How far below the top the first place with these (folded) letters stands; 0 when there is none.</summary>
+        public double TopOf(string term)
+        {
+            Ready();
+            for (int i = 0; i < lines.Length; i++) if (Scrapbook.Core.Txt.Fold(doc.Paras[i].Text).IndexOf(term, StringComparison.Ordinal) is >= 0 and var at) return lines[i].Y + LineAt(lines[i], at, false).y;
+            return 0;
+        }
+
+        /// <summary>Moves the caret up or down by a height (Page Up, Page Down).</summary>
+        public void MoveBy(double dy, bool extend) { var r = CaretRect; double x = double.IsNaN(goalX) ? r.X + 0.5 : goalX; var (pos, end) = HitTest(new Point(x, r.Center.Y + dy)); Select(extend ? anchor : pos, pos, end, true); goalX = x; }
 
         static (TextLine line, double y) LineAt(Line l, int at, bool end)
         {
@@ -365,6 +389,8 @@ namespace Scrapbook.Rich
 
         public void ClearSelection() => Select(0, 0);
 #if LOCAL_TESTS
+        /// <summary>Bottom of every line.</summary>
+        internal IEnumerable<double> Lines() { Ready(); foreach (var l in lines) { double y = l.Y; foreach (var t in l.Text.TextLines) yield return y += t.Height; } }
         internal string SelectedText => doc.TextBetween(Selection.a, Selection.b);
 #endif
 
@@ -403,6 +429,8 @@ namespace Scrapbook.Rich
             doc.Restore(s.paras); anchor = s.anchor; caret = s.caret; pending = null; typing = 0; Changed();
         }
 
+        public bool CanUndo => !IsReadOnly && undo.Count > 0;
+        public bool CanRedo => !IsReadOnly && redo.Count > 0;
         public void Undo() => Step(undo, redo);
         public void Redo() => Step(redo, undo);
 
@@ -572,6 +600,7 @@ namespace Scrapbook.Rich
                 case Key.Back: if (!RemoveSelection() && (caret > 0 || doc.Paras[0] is var p && (p.Path.Length > 0 || p.Node.Has("TextIndent") || p.Node.Has("Margin")))) Edit(doc.Locate(caret).at > 0 ? 3 : 0, () => doc.Backspace(caret)); return true;
                 case Key.Delete: if (!RemoveSelection()) { var (i, at) = doc.Locate(caret); var t = doc.Paras[i].Text; Remove(caret, Math.Min(doc.Length, caret - at + (at < t.Length ? RichDoc.Next(t, at) : at + 1)), at < t.Length ? 3 : 0); } return true;
                 case Key.Enter when shift: Type(RichRun.Break.ToString(), 0); return true;
+                case Key.Enter when Row > 0 && anchor == caret && doc.AtHeadingEnd(caret): Edit(0, () => doc.EnterAfterHeading(caret)); return true;
                 case Key.Enter: { var (a, b) = Selection; var style = pending ?? doc.StyleAt(a); Edit(0, () => a < b ? doc.Enter(doc.Delete(a, b), style) : doc.Enter(a, style)); return true; }
                 case Key.Tab:
                     var (from, to) = Selection;

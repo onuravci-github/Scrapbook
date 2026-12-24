@@ -26,6 +26,7 @@ default.ideas=Fikirler
 default.scribbles=Karalama
 # ---- kart türleri
 kind.note=Not
+kind.text=Yazı
 kind.list=Liste
 kind.image=Resim
 kind.audio=Ses
@@ -166,6 +167,7 @@ help.key.noteMarkdown=Notta “- ”, “1. ”, “# ”
 help.key.listEnter=Listede Enter / Ctrl+Enter
 help.key.altArrows=Alt+↑/↓ (listede)
 help.newNote=Yeni not
+help.write=Sayfaya yaz
 help.noteListHeading=Not / liste / başlık
 help.edit=Düzenle
 help.endEdit=Düzenlemeyi bitir
@@ -238,6 +240,7 @@ trash.restored=Geri getirildi
 # ==== B
 # ---- board: tuval, yakınlaştırma, tutamaklar, dosya pencereleri, bildirimler
 board.resize=Boyutlandır (Shift: oranı serbest bırak)
+board.resizeText=Satır genişliğini ayarla
 board.rotate=Döndür (Shift: 15°)
 board.zoom100=%100 (Ctrl+1)
 board.zoomOut=Uzaklaş (Ctrl -)
@@ -258,6 +261,7 @@ board.copiedMany={0} kart kopyalandı
 # ---- dock (sol araç çubuğu)
 dock.select=Seç (V)
 dock.pan=Kaydır (H, ya da boşluk + sürükle)
+dock.write=Sayfaya yaz (W)
 dock.note=Not (N, ya da boş yere çift tıkla)
 dock.list=Liste (L)
 dock.heading=Başlık / etiket (T)
@@ -305,6 +309,7 @@ ctx.lock=Kilitle
 ctx.unlock=Kilidi aç
 ctx.delete=Sil
 ctx.heading=Başlık / etiket
+ctx.write=Buraya yaz
 ctx.image=Resim…
 ctx.link=Bağlantı…
 ctx.file=Dosya…
